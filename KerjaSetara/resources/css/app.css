@@ -304,6 +304,9 @@ body {
 .auth-left-panel {
     background: linear-gradient(145deg, #eff6ff 0%, #dbeafe 50%, #e0e7ff 100%);
 }
+.auth-login-left-panel {
+    background: linear-gradient(145deg, #1e3a8a 0%, #1f3a8a 100%, #172554 10%);
+}
 
 /* ─── Floating card animation ────────────────────────────────────────────── */
 .floating-card {

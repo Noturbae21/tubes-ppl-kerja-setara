@@ -35,7 +35,7 @@
             {{-- ════════════════════════════════════════════════════════════════════
                 LEFT PANEL: Visual & Inclusive Branding
             ════════════════════════════════════════════════════════════════════ --}}
-            <div class="lg:col-span-5 auth-left-panel p-8 sm:p-10 lg:p-12 flex flex-col justify-between relative overflow-hidden bg-gradient-to-br from-blue-900 via-blue-950 to-slate-900 text-white">
+            <div class="lg:col-span-5 auth-left-panel auth-login-left-panel p-8 sm:p-10 lg:p-12 flex flex-col justify-between relative overflow-hidden text-white">
                 <!-- Background decoration elements -->
                 <div class="absolute -top-16 -left-16 w-48 h-48 bg-blue-500/20 rounded-full blur-2xl pointer-events-none" aria-hidden="true"></div>
                 <div class="absolute -bottom-16 -right-16 w-56 h-56 bg-indigo-500/20 rounded-full blur-2xl pointer-events-none" aria-hidden="true"></div>
