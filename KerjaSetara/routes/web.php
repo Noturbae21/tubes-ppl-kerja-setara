@@ -47,6 +47,8 @@ Route::prefix('kandidat')->name('kandidat.')->group(function () {
         // Profil & Preferensi Aksesibilitas Kandidat
         Route::get('/profil', [KandidatController::class, 'profil'])->name('profil');
         Route::post('/profil', [KandidatController::class, 'updateProfil'])->name('profil.update');
+        Route::get('/profil/cv/preview', [KandidatController::class, 'previewCv'])->name('profil.cv.preview');
+        Route::get('/profil/cv/download', [KandidatController::class, 'downloadCv'])->name('profil.cv.download');
 
         // Aksi Interaktif Lamaran & Bookmark
         Route::post('/lowongan/{id}/lamar', [KandidatController::class, 'apply'])->name('lowongan.apply');

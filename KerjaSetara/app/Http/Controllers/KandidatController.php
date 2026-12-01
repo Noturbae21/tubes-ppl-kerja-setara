@@ -17,7 +17,11 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class KandidatController extends Controller
 {
@@ -468,7 +472,32 @@ class KandidatController extends Controller
                 ->with('error', 'Silakan masuk terlebih dahulu untuk mengakses profil.');
         }
 
-        return view('kandidat.profil', compact('user'));
+        $resumePath = $user->resume_file;
+        $hasResume = is_string($resumePath)
+            && str_starts_with($resumePath, 'resumes/')
+            && Storage::disk('public')->exists($resumePath);
+
+        return view('kandidat.profil', compact('user', 'hasResume'));
+    }
+
+    public function previewCv(): StreamedResponse
+    {
+        $resumePath = $this->getCandidateResumePath();
+
+        return Storage::disk('public')->response($resumePath, basename($resumePath), [
+            'Content-Type' => 'application/pdf',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function downloadCv(): StreamedResponse
+    {
+        $resumePath = $this->getCandidateResumePath();
+
+        return Storage::disk('public')->download($resumePath, basename($resumePath), [
+            'Content-Type' => 'application/pdf',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /**
@@ -518,10 +547,46 @@ class KandidatController extends Controller
             $validated = $request->validate([
                 'portfolio_url' => 'nullable|string|max:255',
                 'linkedin_url' => 'nullable|string|max:255',
-                'resume_file' => 'nullable|string|max:255',
+                'cv_file' => ['nullable', 'file', 'mimes:pdf', 'extensions:pdf', 'max:5120'],
+            ], [
+                'cv_file.mimes' => 'CV harus berupa dokumen PDF.',
+                'cv_file.extensions' => 'Ekstensi berkas CV harus .pdf.',
+                'cv_file.max' => 'Ukuran CV maksimal 5 MB.',
             ]);
 
+            $cvFile = $request->file('cv_file');
+            $oldResumePath = $user->resume_file;
+            unset($validated['cv_file']);
+
+            if ($cvFile instanceof UploadedFile) {
+                $fileName = Str::slug(pathinfo($cvFile->getClientOriginalName(), PATHINFO_FILENAME)) ?: 'cv';
+                $newResumePath = $cvFile->storeAs(
+                    'resumes',
+                    $fileName.'-'.Str::uuid().'.pdf',
+                    'public'
+                );
+
+                if ($newResumePath === false) {
+                    throw new RuntimeException('Failed to store candidate CV.');
+                }
+
+                $validated['resume_file'] = $newResumePath;
+            }
+
             $user->update($validated);
+
+            if (
+                isset($newResumePath)
+                && is_string($oldResumePath)
+                && str_starts_with($oldResumePath, 'resumes/')
+                && Storage::disk('public')->exists($oldResumePath)
+                && ! Storage::disk('public')->delete($oldResumePath)
+            ) {
+                Log::warning('Unable to remove the replaced candidate CV.', [
+                    'user_id' => $user->id,
+                    'resume_path' => $oldResumePath,
+                ]);
+            }
 
             return redirect()->route('kandidat.profil', ['tab' => 'cv'])
                 ->with('success', 'Dokumen CV dan tautan portofolio berhasil disimpan!');
@@ -611,6 +676,20 @@ class KandidatController extends Controller
 
         return redirect()->route('kandidat.profil', ['tab' => 'personal'])
             ->with('success', 'Profil berhasil diperbarui!');
+    }
+
+    private function getCandidateResumePath(): string
+    {
+        $resumePath = Auth::user()?->resume_file;
+
+        abort_unless(
+            is_string($resumePath)
+            && str_starts_with($resumePath, 'resumes/')
+            && Storage::disk('public')->exists($resumePath),
+            404
+        );
+
+        return $resumePath;
     }
 
     /**

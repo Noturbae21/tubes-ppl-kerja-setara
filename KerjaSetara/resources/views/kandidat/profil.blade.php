@@ -513,7 +513,7 @@
                         <p class="text-xs sm:text-sm text-slate-500 mt-1">Unggah dokumen lamaran terbaik Anda agar mudah dilihat oleh recruiter perusahaan.</p>
                     </div>
 
-                    <form method="POST" action="{{ route('kandidat.profil.update') }}" class="space-y-6">
+                    <form method="POST" action="{{ route('kandidat.profil.update') }}" enctype="multipart/form-data" class="space-y-6">
                         @csrf
                         <input type="hidden" name="_section" value="cv">
 
@@ -530,29 +530,50 @@
                                     </div>
                                     <div>
                                         <h4 class="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
-                                            {{ $user->resume_file ?: 'CV_Nadia_Saraswati_Inklusif_2026.pdf' }}
+                                            {{ $hasResume ? basename($user->resume_file) : 'Belum ada CV tersimpan' }}
                                         </h4>
-                                        <p class="text-[11px] text-slate-500 mt-0.5">2.4 MB · Diunggah 2 hari lalu</p>
+                                        <p class="text-[11px] text-slate-500 mt-0.5">{{ $hasResume ? 'PDF tersimpan' : 'Unggah CV PDF untuk melengkapi profil Anda.' }}</p>
                                     </div>
                                 </div>
-                                <div class="w-6 h-6 rounded-full border border-slate-300 flex items-center justify-center text-slate-600">
-                                    <svg class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                                    </svg>
-                                </div>
+                                @if ($hasResume)
+                                    <div class="w-6 h-6 rounded-full border border-slate-300 flex items-center justify-center text-slate-600">
+                                        <svg class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                        </svg>
+                                    </div>
+                                @endif
                             </div>
 
-                            <div class="flex items-center gap-3">
-                                <button type="button" 
-                                        class="px-4 py-2 bg-blue-50/80 hover:bg-blue-100 text-blue-900 text-xs font-semibold rounded-xl transition-colors">
+                            <div class="flex flex-wrap items-center gap-3" x-data="{ selectedCvName: '' }">
+                                <label for="cv_file"
+                                       class="px-4 py-2 bg-blue-50/80 hover:bg-blue-100 text-blue-900 text-xs font-semibold rounded-xl transition-colors cursor-pointer">
                                     Ganti File CV
-                                </button>
-                                <button type="button" 
-                                        class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl transition-colors">
-                                    Unduh Preview
-                                </button>
+                                </label>
+                                <input id="cv_file"
+                                       name="cv_file"
+                                       type="file"
+                                       accept=".pdf,application/pdf"
+                                       class="sr-only"
+                                       aria-describedby="cv_upload_help"
+                                       x-on:change="selectedCvName = $event.target.files.length ? $event.target.files[0].name : ''">
+                                <span x-show="selectedCvName" x-text="selectedCvName" class="text-xs text-slate-600"></span>
+                                @if ($hasResume)
+                                    <a href="{{ route('kandidat.profil.cv.preview') }}"
+                                       target="_blank"
+                                       rel="noopener"
+                                       class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl transition-colors">
+                                        Preview CV
+                                    </a>
+                                    <a href="{{ route('kandidat.profil.cv.download') }}"
+                                       class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl transition-colors">
+                                        Unduh CV
+                                    </a>
+                                @endif
                             </div>
-                            <p class="text-[11px] text-slate-400">Format PDF, maksimal 5 MB. Pastikan CV Anda sudah diperbarui.</p>
+                            @error('cv_file')
+                                <p class="text-[11px] text-rose-600" role="alert">{{ $message }}</p>
+                            @enderror
+                            <p id="cv_upload_help" class="text-[11px] text-slate-400">Format PDF, maksimal 5 MB. Pilih file lalu klik Simpan Tautan & Berkas.</p>
                         </div>
 
                         <!-- Tautan Portofolio / Tautan Karya -->

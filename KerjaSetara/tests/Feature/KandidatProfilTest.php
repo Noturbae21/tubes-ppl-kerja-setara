@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class KandidatProfilTest extends TestCase
@@ -39,6 +41,19 @@ class KandidatProfilTest extends TestCase
         $response->assertSee('Manajemen CV');
         $response->assertSee('Pengaturan Akun');
         $response->assertSee('Nadia Saraswati');
+    }
+
+    public function test_profile_does_not_show_preview_for_a_filename_without_a_stored_cv(): void
+    {
+        Storage::fake('public');
+
+        $response = $this->actingAs($this->kandidat)
+            ->get(route('kandidat.profil', ['tab' => 'cv']));
+
+        $response->assertOk();
+        $response->assertSee('Belum ada CV tersimpan');
+        $response->assertDontSee('CV_Nadia_Saraswati_Inklusif_2026.pdf');
+        $response->assertDontSee('Preview CV');
     }
 
     public function test_profil_menu_in_navbar_links_to_kandidat_profil(): void
@@ -93,21 +108,104 @@ class KandidatProfilTest extends TestCase
 
     public function test_kandidat_can_update_cv_and_portfolio_links(): void
     {
+        Storage::fake('public');
+
+        $previousResumePath = 'resumes/previous-cv.pdf';
+        Storage::disk('public')->put($previousResumePath, '%PDF-1.4 previous CV');
+        $this->kandidat->update(['resume_file' => $previousResumePath]);
+
         $response = $this->actingAs($this->kandidat)->post('/kandidat/profil', [
             '_section' => 'cv',
             'portfolio_url' => 'https://dribbble.com/nadiasaras',
             'linkedin_url' => 'https://linkedin.com/in/nadiasaras-pro',
-            'resume_file' => 'CV_Nadia_2026_Updated.pdf',
+            'cv_file' => UploadedFile::fake()->create('CV Nadia 2026 Updated.pdf', 250, 'application/pdf'),
         ]);
 
         $response->assertRedirect('/kandidat/profil?tab=cv');
         $response->assertSessionHas('success', 'Dokumen CV dan tautan portofolio berhasil disimpan!');
 
+        $this->kandidat->refresh();
+        $this->assertStringStartsWith('resumes/cv-nadia-2026-updated-', $this->kandidat->resume_file);
+        Storage::disk('public')->assertExists($this->kandidat->resume_file);
+        Storage::disk('public')->assertMissing($previousResumePath);
         $this->assertDatabaseHas('users', [
             'id' => $this->kandidat->id,
             'portfolio_url' => 'https://dribbble.com/nadiasaras',
             'linkedin_url' => 'https://linkedin.com/in/nadiasaras-pro',
-            'resume_file' => 'CV_Nadia_2026_Updated.pdf',
+            'resume_file' => $this->kandidat->resume_file,
         ]);
+    }
+
+    public function test_kandidat_can_preview_and_download_their_uploaded_cv(): void
+    {
+        Storage::fake('public');
+        $resumePath = 'resumes/candidate-cv.pdf';
+        Storage::disk('public')->put($resumePath, '%PDF-1.4 candidate CV');
+        $this->kandidat->update(['resume_file' => $resumePath]);
+
+        $previewResponse = $this->actingAs($this->kandidat)
+            ->get(route('kandidat.profil.cv.preview'));
+
+        $previewResponse->assertOk();
+        $previewResponse->assertHeader('content-type', 'application/pdf');
+        $this->assertStringContainsString('inline', $previewResponse->headers->get('content-disposition'));
+
+        $downloadResponse = $this->get(route('kandidat.profil.cv.download'));
+
+        $downloadResponse->assertOk();
+        $downloadResponse->assertHeader('content-type', 'application/pdf');
+        $this->assertStringContainsString('attachment', $downloadResponse->headers->get('content-disposition'));
+    }
+
+    public function test_kandidat_cannot_save_a_non_pdf_cv_or_replace_the_existing_file(): void
+    {
+        Storage::fake('public');
+        $resumePath = 'resumes/current-cv.pdf';
+        Storage::disk('public')->put($resumePath, '%PDF-1.4 current CV');
+        $this->kandidat->update(['resume_file' => $resumePath]);
+
+        $response = $this->actingAs($this->kandidat)->post('/kandidat/profil', [
+            '_section' => 'cv',
+            'cv_file' => UploadedFile::fake()->create('not-a-cv.txt', 50, 'text/plain'),
+        ]);
+
+        $response->assertSessionHasErrors('cv_file');
+        $this->assertSame($resumePath, $this->kandidat->fresh()->resume_file);
+        Storage::disk('public')->assertExists($resumePath);
+    }
+
+    public function test_kandidat_cannot_upload_a_cv_larger_than_five_megabytes(): void
+    {
+        Storage::fake('public');
+        $existingResumePath = $this->kandidat->resume_file;
+
+        $response = $this->actingAs($this->kandidat)->post('/kandidat/profil', [
+            '_section' => 'cv',
+            'cv_file' => UploadedFile::fake()->create('large-cv.pdf', 5121, 'application/pdf'),
+        ]);
+
+        $response->assertSessionHasErrors('cv_file');
+        $this->assertSame($existingResumePath, $this->kandidat->fresh()->resume_file);
+        $this->assertSame([], Storage::disk('public')->files('resumes'));
+    }
+
+    public function test_only_authenticated_candidates_can_preview_a_cv(): void
+    {
+        $guestResponse = $this->get(route('kandidat.profil.cv.preview'));
+        $guestResponse->assertRedirect(route('login'));
+
+        $hrd = User::factory()->create(['role' => 'hrd']);
+        $hrdResponse = $this->actingAs($hrd)->get(route('kandidat.profil.cv.preview'));
+        $hrdResponse->assertRedirect(route('hrd.dashboard'));
+    }
+
+    public function test_candidate_without_a_stored_cv_gets_not_found_for_preview_and_download(): void
+    {
+        $previewResponse = $this->actingAs($this->kandidat)
+            ->get(route('kandidat.profil.cv.preview'));
+        $previewResponse->assertNotFound();
+
+        $downloadResponse = $this->get(route('kandidat.profil.cv.download'));
+        $downloadResponse->assertNotFound();
     }
 }
