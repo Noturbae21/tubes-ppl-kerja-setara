@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="description" content="@yield('meta_description', 'KerjaSetara — Platform karir inklusif No. 1 di Indonesia. Menghubungkan talenta penyandang disabilitas dengan perusahaan ramah aksesibilitas.')">
     <meta name="keywords" content="kerja inklusif, disabilitas, lowongan kerja aksesibel, KerjaSetara, karir setara">
     <meta property="og:title" content="@yield('title', 'KerjaSetara') — Platform Karir Inklusif">

@@ -89,6 +89,9 @@ class HrdVacancyController extends Controller
             'salary_max' => ['nullable', 'numeric'],
             'description' => ['required', 'string'],
             'qualifications' => ['nullable', 'string'],
+            'required_skills_input' => ['nullable', 'string', 'max:500'],
+            'required_skills' => ['nullable', 'array'],
+            'required_skills.*' => ['string', 'max:80'],
             'accessibility_tags' => ['nullable', 'array'],
             'accessibility_tags.*' => ['string'],
             'deadline' => ['nullable', 'date'],
@@ -122,14 +125,24 @@ class HrdVacancyController extends Controller
             $fullDescription .= "\n\nKualifikasi:\n".$validated['qualifications'];
         }
 
+        $requiredSkills = $validated['required_skills'] ?? [];
+        if (empty($requiredSkills) && ! empty($validated['required_skills_input'])) {
+            $requiredSkills = array_values(array_filter(array_map(
+                fn (string $s): string => trim($s),
+                explode(',', $validated['required_skills_input'])
+            )));
+        }
+
         $vacancy = JobVacancy::create([
             'company_id' => $company->id,
             'title' => $validated['title'],
             'description' => $fullDescription,
+            'qualifications' => $validated['qualifications'] ?? null,
             'location' => $validated['location'],
             'job_type' => $validated['job_type'],
             'category' => 'digital', // Kategori default yang ramah teknologi inklusif
             'accessibility_tags' => $validated['accessibility_tags'] ?? ['kursi_roda'],
+            'required_skills' => $requiredSkills,
             'salary_min' => $salaryMin,
             'salary_max' => $salaryMax,
             'is_active' => $isActive,
@@ -203,6 +216,8 @@ class HrdVacancyController extends Controller
             'salary_min' => $vacancy->salary_min,
             'salary_max' => $vacancy->salary_max,
             'accessibility_tags' => (array) ($vacancy->accessibility_tags ?? []),
+            'required_skills' => (array) ($vacancy->required_skills ?? []),
+            'required_skills_input' => implode(', ', (array) ($vacancy->required_skills ?? [])),
             'attached_facilities' => $attachedFacilityIds,
             'allowed_facilities' => $allowedFacilities,
             'is_active' => $vacancy->is_active,
@@ -221,6 +236,9 @@ class HrdVacancyController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'job_type' => ['required', 'string', 'max:50'],
             'salary_estimate' => ['nullable', 'string', 'max:100'],
+            'required_skills_input' => ['nullable', 'string', 'max:500'],
+            'required_skills' => ['nullable', 'array'],
+            'required_skills.*' => ['string', 'max:80'],
             'accessibility_tags' => ['nullable', 'array'],
             'accessibility_tags.*' => ['string'],
         ]);
@@ -229,6 +247,15 @@ class HrdVacancyController extends Controller
             'title' => $validated['title'],
             'job_type' => $validated['job_type'],
         ];
+
+        if ($request->has('required_skills_input')) {
+            $updateData['required_skills'] = array_values(array_filter(array_map(
+                fn (string $s): string => trim($s),
+                explode(',', (string) $request->input('required_skills_input', ''))
+            )));
+        } elseif (isset($validated['required_skills'])) {
+            $updateData['required_skills'] = $validated['required_skills'];
+        }
 
         if (isset($validated['accessibility_tags'])) {
             $updateData['accessibility_tags'] = $validated['accessibility_tags'];

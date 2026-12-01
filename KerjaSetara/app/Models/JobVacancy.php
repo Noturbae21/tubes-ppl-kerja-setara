@@ -6,6 +6,7 @@ use App\Services\MatchingService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class JobVacancy extends Model
 {
@@ -15,10 +16,12 @@ class JobVacancy extends Model
         'company_id',
         'title',
         'description',
+        'qualifications',
         'location',
         'job_type',
         'category',
         'accessibility_tags',
+        'required_skills',
         'salary_min',
         'salary_max',
         'is_active',
@@ -27,6 +30,7 @@ class JobVacancy extends Model
 
     protected $casts = [
         'accessibility_tags' => 'array',
+        'required_skills' => 'array',
         'is_active' => 'boolean',
         'salary_min' => 'decimal:2',
         'salary_max' => 'decimal:2',
@@ -329,6 +333,17 @@ class JobVacancy extends Model
      */
     public function getQualificationsListAttribute(): array
     {
+        if (! empty($this->qualifications)) {
+            $lines = array_values(array_filter(array_map(
+                fn ($line) => trim(ltrim($line, "-•* \t")),
+                preg_split('/\r\n|\r|\n/', (string) $this->qualifications)
+            )));
+
+            if (! empty($lines)) {
+                return $lines;
+            }
+        }
+
         $titleLower = strtolower($this->title);
 
         if (str_contains($titleLower, 'designer') || str_contains($titleLower, 'ui/ux')) {
@@ -383,7 +398,7 @@ class JobVacancy extends Model
         // 1. Pull dynamic facilities from database relation if attached
         if ($this->relationLoaded('facilities') || $this->facilities()->exists()) {
             foreach ($this->facilities as $dbFacility) {
-                $slug = \Illuminate\Support\Str::slug($dbFacility->name, '_');
+                $slug = Str::slug($dbFacility->name, '_');
                 $details[$slug] = [
                     'id' => $dbFacility->id,
                     'identifier' => $dbFacility->identifier,
@@ -544,54 +559,12 @@ class JobVacancy extends Model
     }
 
     /**
-     * Exact MatchingEngine score percentage: (Matched Facilities / Total User Preferences) * 100.
+     * Exact MatchingEngine score percentage using centralized MatchingService.
      */
     public function calculateMatchScore(?User $user = null, ?string $category = null): int
     {
         $user = $user ?? Auth::user();
 
-        if ($user) {
-            $preference = $user->accessibilityPreference;
-
-            if ($preference) {
-                $userPreferences = $preference->getActivePreferencesWithMetadata();
-            } else {
-                $cat = $user->accessibility_category ?? 'fisik';
-                $dummy = new UserAccessibilityPreference(['category' => $cat]);
-                $userPreferences = $dummy->getActivePreferencesWithMetadata();
-            }
-        } else {
-            // For Guest users, calibrate using the selected filter category or job category
-            $cat = $category ?: ($this->category ?: 'fisik');
-            $dummy = new UserAccessibilityPreference(['category' => $cat]);
-            $userPreferences = $dummy->getActivePreferencesWithMetadata();
-        }
-
-        $totalUserPreferences = count($userPreferences);
-        if ($totalUserPreferences === 0) {
-            return 100;
-        }
-
-        // Job and company facilities
-        $jobFacilities = array_map('strtolower', (array) ($this->accessibility_tags ?? []));
-        if ($this->company && is_array($this->company->accessibility_features)) {
-            $jobFacilities = array_unique(array_merge(
-                $jobFacilities,
-                array_map('strtolower', $this->company->accessibility_features)
-            ));
-        }
-
-        $matchedFacilities = 0;
-        foreach ($userPreferences as $key => $pref) {
-            $tags = $pref['tags'] ?? [$key];
-            foreach ($tags as $tag) {
-                if (in_array(strtolower($tag), $jobFacilities, true)) {
-                    $matchedFacilities++;
-                    break;
-                }
-            }
-        }
-
-        return (int) round(($matchedFacilities / $totalUserPreferences) * 100);
+        return $this->calculateMatching($user, $category)['percentage'];
     }
 }

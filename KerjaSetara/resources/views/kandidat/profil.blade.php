@@ -15,6 +15,19 @@
      x-data="{ 
          activeTab: '{{ request('tab', 'personal') }}',
          preferences: {{ json_encode($userPreferences) }},
+         avatarPreview: null,
+         avatarFileName: '',
+         hasExistingAvatar: {{ $user->avatar_url ? 'true' : 'false' }},
+         handleAvatarSelect(event) {
+             const file = event.target.files[0];
+             if (!file) return;
+             this.avatarFileName = file.name;
+             const reader = new FileReader();
+             reader.onload = (e) => {
+                 this.avatarPreview = e.target.result;
+             };
+             reader.readAsDataURL(file);
+         },
          togglePref(val) {
              if (this.preferences.includes(val)) {
                  this.preferences = this.preferences.filter(item => item !== val);
@@ -53,9 +66,21 @@
                 <!-- Card Profil Ringkas -->
                 <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs text-center">
                     <div class="relative w-24 h-24 mx-auto mb-4">
-                        <img src="{{ $user->avatar ?: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=240&auto=format&fit=crop&q=80' }}" 
-                             alt="Foto Profil {{ $user->name }}" 
-                             class="w-24 h-24 rounded-full object-cover shadow-sm mx-auto ring-4 ring-blue-50 border border-slate-100">
+                        <template x-if="avatarPreview">
+                            <img :src="avatarPreview"
+                                 alt="Pratinjau Foto Profil {{ $user->name }}"
+                                 class="w-24 h-24 rounded-full object-cover shadow-sm mx-auto ring-4 ring-blue-50 border border-slate-100">
+                        </template>
+                        <template x-if="!avatarPreview && hasExistingAvatar">
+                            <img src="{{ $user->avatar_url }}"
+                                 alt="Foto Profil {{ $user->name }}"
+                                 class="w-24 h-24 rounded-full object-cover shadow-sm mx-auto ring-4 ring-blue-50 border border-slate-100">
+                        </template>
+                        <template x-if="!avatarPreview && !hasExistingAvatar">
+                            <div class="w-24 h-24 rounded-full bg-gradient-to-tr from-blue-900 to-blue-700 text-white font-extrabold text-2xl flex items-center justify-center shadow-sm mx-auto ring-4 ring-blue-50 border border-slate-100">
+                                {{ $user->initials }}
+                            </div>
+                        </template>
                     </div>
                     
                     <h2 class="text-lg font-bold text-slate-900 leading-snug">
@@ -151,21 +176,41 @@
                         <p class="text-xs sm:text-sm text-slate-500 mt-1">Perbarui data diri dan informasi kontak Anda.</p>
                     </div>
 
-                    <form method="POST" action="{{ route('kandidat.profil.update') }}" class="space-y-5">
+                    <form method="POST" action="{{ route('kandidat.profil.update') }}" enctype="multipart/form-data" class="space-y-5">
                         @csrf
                         <input type="hidden" name="_section" value="personal">
 
                         <!-- Foto Profil Row -->
-                        <div class="flex items-center gap-4 p-4 rounded-xl border border-slate-200/80 bg-white">
-                            <img src="{{ $user->avatar ?: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80' }}" 
-                                 alt="Avatar {{ $user->name }}" 
-                                 class="w-14 h-14 rounded-full object-cover shadow-xs border border-slate-100 flex-shrink-0">
-                            <div class="flex-1">
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl border border-slate-200/80 bg-white">
+                            <template x-if="avatarPreview">
+                                <img :src="avatarPreview"
+                                     alt="Pratinjau Avatar {{ $user->name }}"
+                                     class="w-14 h-14 rounded-full object-cover shadow-xs border border-slate-100 flex-shrink-0">
+                            </template>
+                            <template x-if="!avatarPreview && hasExistingAvatar">
+                                <img src="{{ $user->avatar_url }}"
+                                     alt="Avatar {{ $user->name }}"
+                                     class="w-14 h-14 rounded-full object-cover shadow-xs border border-slate-100 flex-shrink-0">
+                            </template>
+                            <template x-if="!avatarPreview && !hasExistingAvatar">
+                                <div class="w-14 h-14 rounded-full bg-gradient-to-tr from-blue-900 to-blue-700 text-white font-bold text-lg flex items-center justify-center shadow-xs border border-slate-100 flex-shrink-0">
+                                    {{ $user->initials }}
+                                </div>
+                            </template>
+                            <div class="flex-1 min-w-0">
                                 <h3 class="text-sm font-bold text-slate-900 leading-snug">Foto Profil</h3>
-                                <p class="text-xs text-slate-500 mt-0.5">Gunakan foto yang jelas agar recruiter mudah mengenali Anda.</p>
+                                <p class="text-xs text-slate-500 mt-0.5">Format JPG, JPEG, PNG, atau WEBP (maks. 2 MB).</p>
+                                <p x-show="avatarFileName" x-cloak class="text-[11px] font-semibold text-blue-700 mt-1 truncate" x-text="'File dipilih: ' + avatarFileName + ' (klik Simpan Perubahan Profil)'"></p>
                             </div>
-                            <button type="button" 
-                                    class="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl transition-colors shadow-2xs">
+                            <input type="file"
+                                   id="kandidat_avatar_input"
+                                   name="avatar"
+                                   accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                                   class="sr-only"
+                                   @change="handleAvatarSelect($event)">
+                            <button type="button"
+                                    @click="document.getElementById('kandidat_avatar_input').click()"
+                                    class="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl transition-colors shadow-2xs flex-shrink-0">
                                 Ganti Foto
                             </button>
                         </div>
@@ -221,6 +266,17 @@
                                    value="{{ old('city', $user->city ?: 'Jakarta, Indonesia') }}" 
                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 bg-white focus:border-blue-800 focus:ring-1 focus:ring-blue-800 focus:outline-none" 
                                    placeholder="Kota domisili Anda">
+                        </div>
+
+                        <div>
+                            <label for="input_skills" class="block text-xs font-bold text-slate-800 mb-1.5">Keahlian / Skill Utama (Pisahkan dengan koma)</label>
+                            <input type="text"
+                                   id="input_skills"
+                                   name="skills_input"
+                                   value="{{ old('skills_input', implode(', ', (array) ($user->skills ?? []))) }}"
+                                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 bg-white focus:border-blue-800 focus:ring-1 focus:ring-blue-800 focus:outline-none"
+                                   placeholder="Contoh: Figma, UI/UX Design, Usability Testing, Accessibility Audit">
+                            <p class="text-[11px] text-slate-400 mt-1">Digunakan oleh MatchingEngine (bobot 40%) untuk mencocokkan kualifikasi skill Anda dengan lowongan.</p>
                         </div>
 
                         <div>

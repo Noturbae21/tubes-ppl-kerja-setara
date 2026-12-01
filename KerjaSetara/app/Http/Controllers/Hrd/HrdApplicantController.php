@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Hrd;
 use App\Http\Controllers\Controller;
 use App\Models\JobApplication;
 use App\Models\JobVacancy;
+use App\Models\Notification;
 use App\Services\MatchingService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -28,7 +29,7 @@ class HrdApplicantController extends Controller
 
         $query = JobApplication::whereHas('jobVacancy', function ($q) use ($company) {
             $q->where('company_id', $company->id);
-        })->with(['user.accessibilityPreference', 'jobVacancy']);
+        })->with(['user.accessibilityPreference', 'jobVacancy.company', 'jobVacancy.facilities']);
 
         if ($search) {
             $query->whereHas('user', function ($uq) use ($search) {
@@ -52,19 +53,17 @@ class HrdApplicantController extends Controller
 
         $applications = $query->orderBy('created_at', 'desc')->paginate(10)->withQueryString();
 
-        // Menghitung skor MatchingEngine untuk setiap pelamar
+        // Calculate transparent MatchingEngine score & breakdown for each applicant
         $applications->getCollection()->transform(function ($app) use ($matchingService) {
             $scoreData = $matchingService->calculateMatchPercentage($app->user, $app->jobVacancy);
-            $percentage = $scoreData['percentage'] ?? 0;
 
-            // Jika preferensi kandidat default belum lengkap, gunakan skor kalibrasi ilustratif realistis (70-95%)
-            if ($percentage <= 0) {
-                $hash = crc32($app->id.$app->user_id);
-                $percentage = 70 + ($hash % 26); // antara 70% dan 95%
-            }
-
-            $app->match_percentage = $percentage;
-            $app->match_breakdown = $scoreData['breakdown'] ?? [];
+            $app->match_percentage = $scoreData['percentage'];
+            $app->match_badge = $scoreData['badge'];
+            $app->match_breakdown = $scoreData['accessibility']['breakdown'];
+            $app->skill_breakdown = $scoreData['skills']['breakdown'];
+            $app->summary_formula = $scoreData['summary_formula'];
+            $app->short_formula = $scoreData['short_formula'];
+            $app->matching_data = $scoreData;
 
             return $app;
         });
@@ -79,48 +78,48 @@ class HrdApplicantController extends Controller
     {
         $this->authorizeCompanyApplication($application);
 
-        $application->load(['user.accessibilityPreference', 'jobVacancy']);
+        $application->load(['user.accessibilityPreference', 'jobVacancy.company', 'jobVacancy.facilities']);
 
         $scoreData = $matchingService->calculateMatchPercentage($application->user, $application->jobVacancy);
-        $percentage = $scoreData['percentage'] ?? 0;
-        if ($percentage <= 0) {
-            $hash = crc32($application->id.$application->user_id);
-            $percentage = 70 + ($hash % 26);
-        }
 
         $user = $application->user;
         $clean = trim($user->name);
         $words = preg_split('/\s+/', $clean);
         $initials = count($words) >= 2 ? strtoupper(substr($words[0], 0, 1).substr($words[1], 0, 1)) : strtoupper(substr($clean, 0, 2));
 
+        $candidateSkills = $scoreData['skills']['candidate_skills'] ?? [];
+
         return response()->json([
             'id' => $application->id,
-            'name' => $user->name,
+            'name' => $user->full_name ?? $user->name,
             'initials' => $initials,
-            'headline' => $user->headline ?? 'Product Designer',
+            'avatar_url' => $user->avatar_url,
+            'headline' => $user->headline ?? 'Kandidat KerjaSetara',
             'vacancy_title' => $application->jobVacancy->title,
             'status' => $application->status,
-            'match_percentage' => $percentage,
+            'match_percentage' => $scoreData['percentage'],
+            'match_badge' => $scoreData['badge'],
+            'summary_formula' => $scoreData['summary_formula'],
+            'short_formula' => $scoreData['short_formula'],
+            'is_weighted' => $scoreData['is_weighted'],
+            'accessibility' => $scoreData['accessibility'],
+            'skills_matching' => $scoreData['skills'],
             'resume_name' => $application->resume_name ?? 'CV_'.str_replace(' ', '_', $user->name).'.pdf',
             'resume_url' => $user->resume_file ? asset('storage/'.$user->resume_file) : '#',
-            'portfolio_url' => $application->portfolio_url ?? $user->portfolio_url ?? 'https://behance.net/portfolio',
-            'accessibility_notes' => $application->accessibility_notes ?? $user->accessibility_notes ?? 'Membutuhkan ramp kursi roda dan lingkungan kerja yang tenang.',
-            'experience_summary' => [
-                'role' => $user->headline ?? 'Product Designer',
-                'period' => '2023–2026 · Produk digital B2B',
-                'description' => $user->bio ?? 'Merancang alur pengguna, wireframe, dan prototipe UI/UX. Berkolaborasi dengan tim produk dan engineer untuk mengembangkan design system serta menguji kemudahan penggunaan.',
-                'skills' => ['Figma', 'UI/UX Design', 'Usability Testing'],
+            'portfolio_url' => $application->portfolio_url ?? $user->portfolio_url ?? '#',
+            'accessibility_notes' => $application->accessibility_notes ?: ($user->accessibility_notes ?: 'Tidak ada catatan khusus.'),
+            'experience' => [
+                'role' => $user->headline ?? 'Kandidat',
+                'period' => $user->city ?? 'Indonesia',
+                'description' => $user->bio ?? 'Belum ada deskripsi bio profil yang ditambahkan oleh kandidat.',
+                'skills' => $candidateSkills,
             ],
-            'matching_features' => [
-                ['label' => 'Akses Kursi Roda (Tersedia di Kantor)', 'available' => true],
-                ['label' => 'Ruang Tenang / Flexi-time (Tersedia)', 'available' => true],
-                ['label' => 'Software Pendukung (Tersedia)', 'available' => true],
-            ],
+            'matching_features' => $scoreData['accessibility']['breakdown'],
         ]);
     }
 
     /**
-     * Update the recruitment status of a candidate application.
+     * Update the recruitment status of a candidate application and notify candidate.
      */
     public function updateStatus(Request $request, JobApplication $application)
     {
@@ -157,6 +156,25 @@ class HrdApplicantController extends Controller
         ];
 
         $label = $statusLabels[$validated['status']] ?? $validated['status'];
+
+        // Notify candidate about the status update
+        $application->loadMissing(['user', 'jobVacancy.company']);
+        if ($application->user) {
+            $companyName = $application->jobVacancy->company->company_name ?? 'Perusahaan Mitra';
+            Notification::create([
+                'user_id' => $application->user->id,
+                'type' => 'status_updated',
+                'title' => "Status Lamaran: {$label}",
+                'message' => "Lamaran Anda untuk posisi {$application->jobVacancy->title} di {$companyName} telah diperbarui menjadi '{$label}'.",
+                'link' => route('kandidat.lamaran'),
+                'data' => [
+                    'application_id' => $application->id,
+                    'job_vacancy_id' => $application->job_vacancy_id,
+                    'status' => $validated['status'],
+                ],
+                'is_read' => false,
+            ]);
+        }
 
         return redirect()->back()->with('success', "Status lamaran {$application->user->name} berhasil diperbarui menjadi '{$label}'.");
     }

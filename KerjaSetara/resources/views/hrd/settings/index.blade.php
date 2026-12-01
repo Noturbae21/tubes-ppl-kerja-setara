@@ -9,7 +9,20 @@
     showNewPass: false,
     showConfPass: false,
     nibFileModal: false,
-    npwpFileModal: false
+    npwpFileModal: false,
+    avatarPreview: null,
+    avatarFileName: '',
+    hasExistingAvatar: {{ $user->avatar_url ? 'true' : 'false' }},
+    handleHrdAvatarSelect(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        this.avatarFileName = file.name;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            this.avatarPreview = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
 }">
 
     <!-- Top Heading -->
@@ -50,8 +63,54 @@
         TAB 1: PROFIL PERUSAHAAN (Screenshot 5)
     ══════════════════════════════════════════════════════════════════════════ -->
     <div x-show="activeTab === 'profil'" class="space-y-6">
-        <form method="POST" action="{{ route('hrd.pengaturan.updateProfile') }}" class="space-y-6">
+        @if($errors->any())
+            <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
+                <ul class="list-disc list-inside space-y-1">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <form method="POST" action="{{ route('hrd.pengaturan.updateProfile') }}" enctype="multipart/form-data" class="space-y-6">
             @csrf
+
+            <!-- Card Foto Profil Admin HR -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-center gap-4">
+                    <div class="w-16 h-16 rounded-full overflow-hidden flex items-center justify-center bg-[#193a7c] text-white font-bold text-lg ring-4 ring-blue-50 flex-shrink-0">
+                        <template x-if="avatarPreview">
+                            <img :src="avatarPreview" alt="Pratinjau Foto Profil HR" class="w-full h-full object-cover">
+                        </template>
+                        <template x-if="!avatarPreview && hasExistingAvatar">
+                            <img src="{{ $user->avatar_url }}" alt="{{ $user->name }}" class="w-full h-full object-cover">
+                        </template>
+                        <template x-if="!avatarPreview && !hasExistingAvatar">
+                            <span>{{ $user->initials }}</span>
+                        </template>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">Foto Profil Admin HR</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Ditampilkan di header Workspace Employer. Format JPG, JPEG, PNG, atau WEBP (maks. 2 MB).</p>
+                        <p x-show="avatarFileName" x-cloak class="text-[11px] font-semibold text-blue-700 mt-1" x-text="'File dipilih: ' + avatarFileName + ' (klik Simpan Perubahan Profil)'"></p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <input type="file"
+                           id="hrd_avatar_input"
+                           name="avatar"
+                           accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                           class="sr-only"
+                           @change="handleHrdAvatarSelect($event)">
+                    <button type="button"
+                            @click="document.getElementById('hrd_avatar_input').click()"
+                            class="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs rounded-xl shadow-sm transition-colors">
+                        Ganti Foto Profil
+                    </button>
+                </div>
+            </div>
 
             <!-- Card Informasi Perusahaan -->
             <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">
@@ -114,20 +173,19 @@
 
                         <div class="mt-4 space-y-2">
                             @php
-                                $features = (array) ($company->accessibility_features ?? ['kursi_roda', 'toilet_disabilitas', 'bisindo']);
+                                $features = (array) ($company->accessibility_features ?? []);
                             @endphp
-                            <div class="flex items-center gap-2 text-xs font-semibold text-slate-800">
-                                <svg class="w-4 h-4 text-blue-700" fill="currentColor" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
-                                <span>Akses Kursi Roda</span>
-                            </div>
-                            <div class="flex items-center gap-2 text-xs font-semibold text-slate-800">
-                                <svg class="w-4 h-4 text-blue-700" fill="currentColor" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
-                                <span>Toilet Aksesibel</span>
-                            </div>
-                            <div class="flex items-center gap-2 text-xs font-semibold text-slate-800">
-                                <svg class="w-4 h-4 text-blue-700" fill="currentColor" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
-                                <span>Penerjemah Isyarat</span>
-                            </div>
+                            @forelse($features as $featKey)
+                                @php
+                                    $featLabel = $availableFacilities[$featKey]['name'] ?? ucwords(str_replace('_', ' ', (string) $featKey));
+                                @endphp
+                                <div class="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                                    <svg class="w-4 h-4 text-blue-700 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                                    <span>{{ $featLabel }}</span>
+                                </div>
+                            @empty
+                                <p class="text-xs text-slate-400">Belum ada fasilitas aksesibilitas dipilih.</p>
+                            @endforelse
                         </div>
                     </div>
                 </div>

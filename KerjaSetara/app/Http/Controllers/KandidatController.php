@@ -6,14 +6,18 @@ use App\Models\ActivityLog;
 use App\Models\CompanyProfile;
 use App\Models\JobApplication;
 use App\Models\JobVacancy;
+use App\Models\Notification;
 use App\Models\SavedJob;
 use App\Models\User;
 use App\Models\UserAccessibilityPreference;
+use App\Services\MatchingService;
 use Database\Seeders\JobApplicationSeeder;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 
 class KandidatController extends Controller
 {
@@ -29,7 +33,7 @@ class KandidatController extends Controller
         $tag = $request->query('tag');
         $sort = $request->query('sort', 'match');
 
-        $query = JobVacancy::with('company')->active();
+        $query = JobVacancy::with(['company', 'facilities'])->active();
 
         // Keyword search
         if (! empty($search)) {
@@ -58,13 +62,21 @@ class KandidatController extends Controller
 
         // Authenticated user (null for guest)
         $user = Auth::user();
+        $user?->loadMissing('accessibilityPreference');
+        $matchingService = app(MatchingService::class);
 
         // Retrieve filtered vacancies
         $allVacancies = $query->get();
 
-        // Calculate exact MatchingEngine score for each vacancy
-        $allVacancies->each(function (JobVacancy $job) use ($user, $category) {
-            $job->match_score = $job->calculateMatchScore($user, $category !== 'all' ? $category : null);
+        // Calculate transparent MatchingEngine score & breakdown for each vacancy
+        $allVacancies->each(function (JobVacancy $job) use ($user, $category, $matchingService) {
+            $matchingData = $matchingService->calculateMatchPercentage(
+                $user,
+                $job,
+                $category && $category !== 'all' ? $category : null
+            );
+            $job->match_score = $matchingData['percentage'];
+            $job->matching_data = $matchingData;
         });
 
         // Sort vacancies: default 'match' (highest score first)
@@ -201,7 +213,7 @@ class KandidatController extends Controller
      */
     public function apply(Request $request, $id)
     {
-        $vacancy = JobVacancy::findOrFail($id);
+        $vacancy = JobVacancy::with('company.user')->findOrFail($id);
 
         if (! Auth::check()) {
             return redirect()->route('login')
@@ -236,6 +248,24 @@ class KandidatController extends Controller
             'consent_agreement' => true,
             'status' => 'pending',
         ]);
+
+        // Notify HRD owner about the new candidate application
+        $hrdOwner = $vacancy->company?->user;
+        if ($hrdOwner) {
+            Notification::create([
+                'user_id' => $hrdOwner->id,
+                'type' => 'application_submitted',
+                'title' => "Pelamar Baru: {$user->name}",
+                'message' => "{$user->name} melamar untuk posisi {$vacancy->title}.",
+                'link' => route('hrd.pelamar.index', ['vacancy_id' => $vacancy->id]),
+                'data' => [
+                    'application_id' => $application->id,
+                    'job_vacancy_id' => $vacancy->id,
+                    'candidate_id' => $user->id,
+                ],
+                'is_read' => false,
+            ]);
+        }
 
         ActivityLog::log(
             'create',
@@ -515,6 +545,23 @@ class KandidatController extends Controller
                 ->with('success', 'Kata sandi akun Anda berhasil diperbarui!');
         }
 
+        // TAB 1A: FOTO PROFIL SAJA (STANDALONE UPLOAD)
+        if ($section === 'avatar') {
+            $request->validate([
+                'avatar' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            ], [
+                'avatar.required' => 'Silakan pilih berkas foto profil terlebih dahulu.',
+                'avatar.image' => 'Berkas foto profil harus berupa gambar.',
+                'avatar.mimes' => 'Format foto profil harus JPG, JPEG, PNG, atau WEBP.',
+                'avatar.max' => 'Ukuran foto profil maksimal 2 MB.',
+            ]);
+
+            $this->storeUserAvatar($user, $request->file('avatar'));
+
+            return redirect()->route('kandidat.profil', ['tab' => 'personal'])
+                ->with('success', 'Foto profil berhasil diperbarui!');
+        }
+
         // TAB 1: INFORMASI PRIBADI (DEFAULT)
         $validated = $request->validate([
             'name' => 'required|string|max:100',
@@ -524,9 +571,16 @@ class KandidatController extends Controller
             'city' => 'nullable|string|max:100',
             'location' => 'nullable|string|max:100',
             'bio' => 'nullable|string|max:1000',
+            'skills_input' => 'nullable|string|max:500',
+            'skills' => 'nullable|array',
+            'skills.*' => 'string|max:80',
+            'avatar' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], [
             'name.required' => 'Nama tampilan wajib diisi.',
             'name.max' => 'Nama tampilan maksimal 100 karakter.',
+            'avatar.image' => 'Berkas foto profil harus berupa gambar.',
+            'avatar.mimes' => 'Format foto profil harus JPG, JPEG, PNG, atau WEBP.',
+            'avatar.max' => 'Ukuran foto profil maksimal 2 MB.',
         ]);
 
         if (! empty($validated['location']) && empty($validated['city'])) {
@@ -538,10 +592,41 @@ class KandidatController extends Controller
             $validated['full_name'] = $validated['name'];
         }
 
+        if ($request->has('skills_input')) {
+            $parsedSkills = array_values(array_filter(array_map(
+                fn (string $s): string => trim($s),
+                explode(',', (string) $request->input('skills_input', ''))
+            )));
+            $validated['skills'] = $parsedSkills;
+        }
+        unset($validated['skills_input']);
+
+        if ($request->hasFile('avatar')) {
+            $validated['avatar'] = $this->storeUserAvatar($user, $request->file('avatar'));
+        } else {
+            unset($validated['avatar']);
+        }
+
         $user->update($validated);
 
         return redirect()->route('kandidat.profil', ['tab' => 'personal'])
             ->with('success', 'Profil berhasil diperbarui!');
+    }
+
+    /**
+     * Store uploaded avatar image in public storage and remove previous local avatar.
+     */
+    private function storeUserAvatar(User $user, UploadedFile $avatarFile): string
+    {
+        if ($user->avatar && ! str_starts_with($user->avatar, 'http') && Storage::disk('public')->exists($user->avatar)) {
+            Storage::disk('public')->delete($user->avatar);
+        }
+
+        $storedPath = $avatarFile->store('avatars', 'public');
+        $user->avatar = $storedPath;
+        $user->save();
+
+        return $storedPath;
     }
 
     /**

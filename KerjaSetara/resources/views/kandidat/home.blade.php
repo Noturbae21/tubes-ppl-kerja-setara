@@ -235,7 +235,9 @@
                         $isSaved = in_array($job->id, $savedJobIds);
                         $hasApplied = in_array($job->id, $appliedJobIds);
                         $facilities = $job->facility_details;
-                        $score = $job->match_score ?? $job->calculateMatchScore();
+                        $matchingData = $job->matching_data ?? $job->calculateMatching(auth()->user());
+                        $score = $job->match_score ?? $matchingData['percentage'];
+                        $shortFormula = $matchingData['short_formula'] ?? '';
                         if ($score >= 90) {
                             $badgeStyle = 'bg-emerald-50 text-emerald-800 border-emerald-200 ring-1 ring-emerald-300/60';
                         } elseif ($score >= 70) {
@@ -378,6 +380,27 @@
                                     @endif
                                 </div>
                             </div>
+
+                            <!-- Transparent MatchingEngine Reason Breakdown -->
+                            @if(! empty($shortFormula))
+                                <div class="mt-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-[11px] text-slate-600 space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="font-bold text-slate-800">Rincian MatchingEngine:</span>
+                                        <span class="font-extrabold text-blue-900">{{ $score }}%</span>
+                                    </div>
+                                    <p class="leading-snug text-slate-600">{{ $shortFormula }}</p>
+                                    @if(! empty($matchingData['skills']['breakdown']))
+                                        <div class="flex flex-wrap gap-1 pt-0.5">
+                                            @foreach(array_slice($matchingData['skills']['breakdown'], 0, 3) as $skItem)
+                                                <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold {{ $skItem['is_matched'] ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200' }}">
+                                                    <span>{{ $skItem['is_matched'] ? '✓' : '·' }}</span>
+                                                    <span>{{ $skItem['skill'] }}</span>
+                                                </span>
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                </div>
+                            @endif
 
                         </div>
 

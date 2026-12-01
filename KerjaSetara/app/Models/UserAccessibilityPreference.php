@@ -60,27 +60,27 @@ class UserAccessibilityPreference extends Model
         return [
             'wheelchair_access' => [
                 'label' => 'Akses Kursi Roda',
-                'tags' => ['wheelchair_access', 'ramp', 'lift', 'ramped_access', 'kursi_roda'],
+                'tags' => ['wheelchair_access', 'ramp', 'lift', 'ramped_access', 'kursi_roda', 'akses_kursi_roda'],
                 'icon' => 'wheelchair',
             ],
             'sign_language' => [
                 'label' => 'Penerjemah Isyarat',
-                'tags' => ['sign_language', 'interpreter', 'bisindo', 'bahasa_isyarat'],
+                'tags' => ['sign_language', 'interpreter', 'bisindo', 'bahasa_isyarat', 'layanan_penerjemah_isyarat', 'penerjemah_bahasa_isyarat'],
                 'icon' => 'hands',
             ],
             'screen_reader' => [
                 'label' => 'Screen Reader Software',
-                'tags' => ['screen_reader', 'software_pembaca_layar', 'pembaca_layar'],
+                'tags' => ['screen_reader', 'software_pembaca_layar', 'pembaca_layar', 'dukungan_pembaca_layar'],
                 'icon' => 'screen-reader',
             ],
             'quiet_room' => [
                 'label' => 'Ruang Tenang',
-                'tags' => ['quiet_room', 'ruang_tenang'],
+                'tags' => ['quiet_room', 'ruang_tenang', 'ruang_tenang_neurodiverse'],
                 'icon' => 'sun',
             ],
             'accessible_restroom' => [
                 'label' => 'Toilet Ramah Disabilitas',
-                'tags' => ['toilet_khusus', 'toilet_disabilitas', 'accessible_restroom'],
+                'tags' => ['toilet_khusus', 'toilet_disabilitas', 'toilet_aksesibel', 'accessible_restroom'],
                 'icon' => 'toilet',
             ],
             'flexible_hours' => [

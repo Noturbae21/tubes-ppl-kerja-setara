@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\JobVacancy;
 use App\Models\User;
 use App\Models\UserAccessibilityPreference;
+use App\Services\MatchingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -12,106 +13,44 @@ use Illuminate\View\View;
 class JobController extends Controller
 {
     /**
-     * Display the specified job vacancy with dynamic accessibility matching.
+     * Display the specified job vacancy with dynamic transparent matching.
      */
-    public function show(int|string $id, Request $request): View
+    public function show(int|string $id, Request $request, MatchingService $matchingService): View
     {
-        $vacancy = JobVacancy::with('company')->findOrFail($id);
+        $vacancy = JobVacancy::with(['company', 'facilities'])->findOrFail($id);
 
         /** @var User|null $user */
         $user = Auth::user();
+        $user?->loadMissing('accessibilityPreference');
 
-        // 1. Fetch user's accessibility preferences using the defined Eloquent relation
-        /** @var UserAccessibilityPreference|null $preference */
-        $preference = $user?->accessibilityPreference;
-
-        // If not logged in, or preference not yet created, allow category override or default
-        $categoryOverride = $request->query('cat');
-
-        if ($preference) {
-            $userPreferences = $preference->getActivePreferencesWithMetadata();
-        } else {
-            // Fallback for guest or newly registered candidate
-            $category = $categoryOverride ?: ($vacancy->category ?: 'fisik');
-            $dummyPref = new UserAccessibilityPreference(['category' => $category]);
-            $userPreferences = $dummyPref->getActivePreferencesWithMetadata();
-        }
-
-        // 2. Programmatically compare against the job vacancy's available facilities
-        $jobFacilities = array_map('strtolower', (array) ($vacancy->accessibility_tags ?? []));
-
-        if ($vacancy->relationLoaded('facilities') || $vacancy->facilities()->exists()) {
-            $attachedDbFacilities = $vacancy->facilities->pluck('name')->map(fn ($n) => strtolower($n))->all();
-            $jobFacilities = array_unique(array_merge($jobFacilities, $attachedDbFacilities));
-        }
-
-        if ($vacancy->company && is_array($vacancy->company->accessibility_features)) {
-            $jobFacilities = array_unique(array_merge(
-                $jobFacilities,
-                array_map('strtolower', $vacancy->company->accessibility_features)
-            ));
-        }
-
-        $breakdown = [];
-        $matchedFacilities = 0;
-        $totalUserPreferences = count($userPreferences);
-
-        foreach ($userPreferences as $key => $pref) {
-            $tags = $pref['tags'] ?? [$key];
-            $isAvailable = false;
-
-            foreach ($tags as $tag) {
-                if (in_array(strtolower($tag), $jobFacilities, true)) {
-                    $isAvailable = true;
+        $hasAccessibilityPreferences = false;
+        if ($user && $user->accessibilityPreference) {
+            $pref = $user->accessibilityPreference;
+            $taxonomyKeys = array_keys(UserAccessibilityPreference::standardFacilityTaxonomy());
+            $hasFlag = false;
+            foreach ($taxonomyKeys as $key) {
+                if ($pref->{$key}) {
+                    $hasFlag = true;
                     break;
                 }
             }
-
-            if ($isAvailable) {
-                $matchedFacilities++;
-            }
-
-            $breakdown[] = [
-                'key' => $key,
-                'feature' => $pref['label'] ?? ucwords(str_replace('_', ' ', $key)),
-                'status' => $isAvailable ? 'Tersedia' : 'Tidak Disebutkan',
-                'is_available' => $isAvailable,
-                'icon' => $pref['icon'] ?? 'check-circle',
-            ];
+            $hasAdditional = ! empty($pref->additional_preferences) && is_array($pref->additional_preferences);
+            $hasAccessibilityPreferences = $hasFlag || $hasAdditional;
         }
 
-        // 3. Dynamic percentage formula: (Matched Facilities / Total User Preferences) * 100
-        if ($totalUserPreferences > 0) {
-            $matchPercentage = (int) round(($matchedFacilities / $totalUserPreferences) * 100);
-        } else {
-            $matchPercentage = 85;
-        }
+        $matching = $matchingService->calculateMatchPercentage($user, $vacancy);
 
-        // Determine status badges, theme ring color and text
-        if ($matchPercentage >= 90) {
-            $matchStatus = 'Sangat Cocok';
-            $badgeColor = 'text-emerald-700 bg-emerald-50 border-emerald-200';
-            $ringColor = '#10B981';
-        } elseif ($matchPercentage >= 70) {
-            $matchStatus = 'Cocok';
-            $badgeColor = 'text-blue-700 bg-blue-50 border-blue-200';
-            $ringColor = '#2563EB';
-        } else {
-            $matchStatus = 'Cukup Cocok';
-            $badgeColor = 'text-amber-700 bg-amber-50 border-amber-200';
-            $ringColor = '#F59E0B';
-        }
-
-        // Backward compatibility structures for existing components
-        $matching = [
-            'percentage' => $matchPercentage,
-            'badge' => $matchStatus,
-            'badge_color' => $badgeColor,
-            'ring_color' => $ringColor,
-            'breakdown' => $breakdown,
-            'system_breakdown' => $breakdown,
-            'candidate_category' => $preference?->category ?? ($categoryOverride ?: 'fisik'),
-        ];
+        $matchPercentage = $matching['percentage'];
+        $breakdown = $matching['accessibility']['breakdown'];
+        $skillBreakdown = $matching['skills']['breakdown'];
+        $accessibilitySummary = $matching['accessibility'];
+        $skillSummary = $matching['skills'];
+        $summaryFormula = $matching['summary_formula'];
+        $shortFormula = $matching['short_formula'];
+        $isWeighted = $matching['is_weighted'];
+        $matchStatus = $matching['badge'];
+        $badgeColor = $matching['badge_color'];
+        $ringColor = $matching['ring_color'];
 
         // Check bookmark & application status
         $hasApplied = $user ? $user->hasAppliedTo($vacancy->id) : false;
@@ -139,10 +78,17 @@ class JobController extends Controller
             'vacancy',
             'matchPercentage',
             'breakdown',
+            'skillBreakdown',
+            'accessibilitySummary',
+            'skillSummary',
+            'summaryFormula',
+            'shortFormula',
+            'isWeighted',
             'matchStatus',
             'badgeColor',
             'ringColor',
             'matching',
+            'hasAccessibilityPreferences',
             'hasApplied',
             'isSaved',
             'existingApplication',

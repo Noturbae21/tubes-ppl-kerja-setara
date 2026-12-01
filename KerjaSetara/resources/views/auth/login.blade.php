@@ -51,9 +51,7 @@
                         <span class="text-xl font-bold text-white tracking-tight">KerjaSetara</span>
                     </a>
 
-                    <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 text-blue-200 text-xs font-semibold mb-4 border border-white/10 backdrop-blur-sm">
-                        <span>✨</span> Platform Karir Inklusif No. 1 di Indonesia
-                    </div>
+                   
 
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-white leading-snug tracking-tight mb-3">
                         Setiap Karir Berhak Atas Kesempatan yang Setara.
@@ -301,34 +299,6 @@
                             </svg>
                         </button>
                     </form>
-
-                    <!-- Quick Demo Accounts Switcher -->
-                    <div class="mt-6 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="font-bold text-slate-800">Uji Coba Cepat (Akun Demo):</span>
-                            <span class="text-[11px] text-slate-500 font-mono">pass: password</span>
-                        </div>
-                        <div class="grid grid-cols-3 gap-2">
-                            <button type="button"
-                                    @click="fillDemo('user')"
-                                    class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 text-left transition-colors cursor-pointer group">
-                                <span class="block text-[10px] font-bold text-blue-900 uppercase">Kandidat</span>
-                                <span class="block text-[11px] text-slate-600 truncate font-mono">nadia@kerjasetara.id</span>
-                            </button>
-                            <button type="button"
-                                    @click="fillDemo('hrd')"
-                                    class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 text-left transition-colors cursor-pointer group">
-                                <span class="block text-[10px] font-bold text-emerald-800 uppercase">HRD</span>
-                                <span class="block text-[11px] text-slate-600 truncate font-mono">hrd@kerjasetara.id <span class="text-[9px] text-slate-400 font-normal">(hrd@example.com)</span></span>
-                            </button>
-                            <button type="button"
-                                    @click="fillDemo('admin')"
-                                    class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-purple-50 text-left transition-colors cursor-pointer group">
-                                <span class="block text-[10px] font-bold text-purple-900 uppercase">Admin</span>
-                                <span class="block text-[11px] text-slate-600 truncate font-mono">admin@kerjasetara.id</span>
-                            </button>
-                        </div>
-                    </div>
 
                     <!-- Direct Dedicated Login Links -->
                     <div class="mt-4 flex items-center justify-between text-[11px] text-slate-500">

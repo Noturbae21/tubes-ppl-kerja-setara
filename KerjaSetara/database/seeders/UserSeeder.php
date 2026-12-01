@@ -36,6 +36,7 @@ class UserSeeder extends Seeder
                 'phone' => '+62 812 3456 7890',
                 'city' => 'Jakarta, Indonesia',
                 'bio' => 'UI/UX Designer yang berfokus pada desain inklusif dan aksesibilitas digital untuk semua kalangan talenta.',
+                'skills' => ['Figma', 'UI/UX Design', 'Usability Testing', 'Accessibility Audit', 'Wireframing'],
                 'portfolio_url' => 'https://behance.net/nadiasaras',
                 'linkedin_url' => 'https://linkedin.com/in/nadiasaraswati',
                 'resume_file' => 'CV_Nadia_Saraswati_Inklusif_2026.pdf',
@@ -162,6 +163,7 @@ class UserSeeder extends Seeder
                 'full_name' => 'Thomas Kandidat',
                 'password' => Hash::make('password'),
                 'role' => 'kandidat',
+                'skills' => ['Administrasi', 'Microsoft Office', 'Komunikasi', 'Manajemen Data'],
             ]
         );
 
@@ -183,6 +185,7 @@ class UserSeeder extends Seeder
                 'full_name' => 'Mario Runtuh',
                 'password' => Hash::make('password'),
                 'role' => 'kandidat',
+                'skills' => ['HTML/CSS', 'JavaScript', 'WCAG Audit', 'Screen Reader Testing'],
             ]
         );
 

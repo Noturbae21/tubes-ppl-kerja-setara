@@ -51,6 +51,18 @@ class JobVacancySeeder extends Seeder
                 continue;
             }
 
+            $titleLower = strtolower($data['title']);
+            $defaultSkills = match (true) {
+                str_contains($titleLower, 'ui/ux') || str_contains($titleLower, 'designer') => ['Figma', 'UI/UX Design', 'Usability Testing'],
+                str_contains($titleLower, 'frontend') => ['HTML/CSS', 'JavaScript', 'React'],
+                str_contains($titleLower, 'backend') => ['Python', 'API Design', 'SQL'],
+                str_contains($titleLower, 'data') => ['SQL', 'Python', 'Data Visualization'],
+                str_contains($titleLower, 'customer') || str_contains($titleLower, 'teller') => ['Komunikasi', 'Customer Service', 'BISINDO'],
+                str_contains($titleLower, 'security') => ['Cybersecurity', 'Network Audit', 'Linux'],
+                str_contains($titleLower, 'accessibility') => ['WCAG Audit', 'Screen Reader Testing', 'HTML/CSS'],
+                default => ['Komunikasi', 'Microsoft Office', 'Problem Solving'],
+            };
+
             JobVacancy::firstOrCreate(
                 [
                     'company_id' => $company->id,
@@ -62,6 +74,7 @@ class JobVacancySeeder extends Seeder
                     'job_type' => $data['job_type'],
                     'category' => $data['category'],
                     'accessibility_tags' => $data['tags'],
+                    'required_skills' => $defaultSkills,
                     'salary_min' => $data['salary_min'],
                     'salary_max' => $data['salary_max'],
                     'is_active' => true,

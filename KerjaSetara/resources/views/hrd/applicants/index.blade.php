@@ -8,27 +8,30 @@
     modalOpen: false,
     evalData: {
         id: '',
-        name: 'Nadia Saraswati',
-        initials: 'NS',
-        headline: 'Product Designer',
-        vacancy_title: 'UI/UX Designer',
+        name: '',
+        initials: '',
+        avatar_url: null,
+        headline: '',
+        vacancy_title: '',
         status: 'pending',
-        match_percentage: 95,
+        match_percentage: 0,
+        match_badge: 'Cocok',
+        summary_formula: '',
+        short_formula: '',
+        is_weighted: true,
+        accessibility: { weight: 60, matched: 0, total: 0, score: 0, breakdown: [] },
+        skills_matching: { weight: 40, matched: 0, total: 0, score: 0, breakdown: [] },
         resume_name: 'Unduh CV.pdf',
         resume_url: '#',
         portfolio_url: '#',
-        accessibility_notes: 'Membutuhkan ramp kursi roda dan lingkungan kerja yang tenang',
+        accessibility_notes: '',
         experience: {
-            role: 'Product Designer',
-            period: '2023–2026 · Produk digital B2B',
-            description: 'Merancang alur pengguna, wireframe, dan prototipe UI/UX. Berkolaborasi dengan tim produk dan engineer untuk mengembangkan design system serta menguji kemudahan penggunaan.',
-            skills: ['Figma', 'UI/UX Design', 'Usability Testing']
+            role: '',
+            period: '',
+            description: '',
+            skills: []
         },
-        matching_features: [
-            { label: 'Akses Kursi Roda (Tersedia di Kantor)', available: true },
-            { label: 'Ruang Tenang / Flexi-time (Tersedia)', available: true },
-            { label: 'Software Pendukung (Tersedia)', available: true }
-        ]
+        matching_features: []
     },
     openEvaluationModal(appId) {
         fetch('{{ url('hrd/pelamar') }}/' + appId)
@@ -164,9 +167,15 @@
                             <!-- Candidate Name & Role -->
                             <td class="py-4 px-4">
                                 <div class="flex items-center gap-3">
-                                    <div class="w-9 h-9 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center flex-shrink-0">
-                                        {{ $initials }}
-                                    </div>
+                                    @if($candidate?->avatar_url)
+                                        <img src="{{ $candidate->avatar_url }}"
+                                             alt="{{ $candidateName }}"
+                                             class="w-9 h-9 rounded-full object-cover border border-slate-200 flex-shrink-0">
+                                    @else
+                                        <div class="w-9 h-9 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center flex-shrink-0">
+                                            {{ $initials }}
+                                        </div>
+                                    @endif
                                     <div class="min-w-0">
                                         <span class="font-bold text-slate-900 block truncate">{{ $candidateName }}</span>
                                         <span class="text-[11px] text-slate-400 block truncate">{{ $headline }}</span>
@@ -179,10 +188,21 @@
                                 {{ $app->jobVacancy->title ?? 'UI/UX Designer' }}
                             </td>
 
-                            <!-- Skor Matching -->
+                            <!-- Skor Matching + Rincian Transparan -->
                             <td class="py-4 px-4 text-center">
-                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                @php
+                                    $scoreBadgeClass = $app->match_percentage >= 90
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                        : ($app->match_percentage >= 70
+                                            ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                            : 'bg-amber-50 text-amber-700 border-amber-200');
+                                @endphp
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border {{ $scoreBadgeClass }}"
+                                      title="{{ $app->summary_formula }}">
                                     {{ $app->match_percentage }}% Match
+                                </span>
+                                <span class="block text-[10px] text-slate-500 mt-1 leading-tight max-w-[200px] mx-auto">
+                                    {{ $app->short_formula }}
                                 </span>
                             </td>
 
@@ -295,7 +315,7 @@
         <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
         </svg>
-        <span>Skor MatchingEngine bersifat ilustratif. Tinjau kompetensi dan kebutuhan aksesibilitas sebelum mengambil keputusan.</span>
+        <span>Skor MatchingEngine dihitung otomatis dari kecocokan fasilitas aksesibilitas (bobot 60%) dan keahlian/skill kandidat (bobot 40%).</span>
     </div>
 
     <!-- ══════════════════════════════════════════════════════════════════════════
@@ -330,9 +350,14 @@
             <!-- Candidate Identity Card with CV & Portfolio -->
             <div class="mt-4 p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div class="flex items-center gap-3">
-                    <div class="w-11 h-11 rounded-full bg-blue-100 text-blue-800 font-black text-sm flex items-center justify-center flex-shrink-0"
-                         x-text="evalData.initials">
-                    </div>
+                    <template x-if="evalData.avatar_url">
+                        <img :src="evalData.avatar_url" :alt="evalData.name" class="w-11 h-11 rounded-full object-cover border border-slate-200 flex-shrink-0">
+                    </template>
+                    <template x-if="!evalData.avatar_url">
+                        <div class="w-11 h-11 rounded-full bg-blue-100 text-blue-800 font-black text-sm flex items-center justify-center flex-shrink-0"
+                             x-text="evalData.initials">
+                        </div>
+                    </template>
                     <div>
                         <h4 class="text-sm font-bold text-slate-900" x-text="evalData.name"></h4>
                         <p class="text-xs text-slate-500" x-text="evalData.headline"></p>
@@ -374,9 +399,9 @@
                         <p class="text-xs text-slate-600 leading-relaxed" x-text="evalData.accessibility_notes"></p>
                     </div>
 
-                    <!-- Ringkasan Pengalaman Kerja -->
+                    <!-- Ringkasan Pengalaman Kerja & Skill Profil -->
                     <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm space-y-2">
-                        <span class="text-xs font-bold text-slate-800 block">Ringkasan Pengalaman Kerja</span>
+                        <span class="text-xs font-bold text-slate-800 block">Profil & Keahlian Kandidat</span>
                         <div>
                             <span class="text-xs font-bold text-slate-900 block" x-text="evalData.experience?.role"></span>
                             <span class="text-[10px] text-slate-400 block" x-text="evalData.experience?.period"></span>
@@ -386,40 +411,85 @@
                             <template x-for="skill in evalData.experience?.skills ?? []" :key="skill">
                                 <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-100" x-text="skill"></span>
                             </template>
-                        </div>
-                        <span class="text-[10px] text-slate-400 block pt-1">Ringkasan pengalaman bersifat ilustratif.</span>
-                    </div>
-                </div>
-
-                <!-- Right Column: MatchingEngine Progress & Facilities List -->
-                <div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex flex-col justify-between">
-                    <div>
-                        <span class="text-xs font-bold text-slate-800 block mb-3">MatchingEngine</span>
-
-                        <!-- Circular Gauge Simulation -->
-                        <div class="flex flex-col items-center justify-center py-2">
-                            <div class="w-24 h-24 rounded-full border-4 border-emerald-500 border-t-transparent flex flex-col items-center justify-center text-center shadow-inner">
-                                <span class="text-xl font-black text-slate-900 leading-tight" x-text="evalData.match_percentage + '%'"></span>
-                                <span class="text-[9px] font-bold text-emerald-600 uppercase">Match</span>
-                            </div>
-                            <span class="text-[11px] text-slate-400 font-medium mt-2">Kesesuaian aksesibilitas</span>
-                        </div>
-
-                        <!-- Check items list -->
-                        <div class="space-y-2 mt-4 text-xs text-slate-700">
-                            <template x-for="feat in evalData.matching_features ?? []" :key="feat.label">
-                                <div class="flex items-center gap-2">
-                                    <svg class="w-4 h-4 text-emerald-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
-                                    </svg>
-                                    <span class="text-[11px] font-medium" x-text="feat.label"></span>
-                                </div>
+                            <template x-if="(evalData.experience?.skills ?? []).length === 0">
+                                <span class="text-[11px] text-slate-400 italic">Kandidat belum menambahkan tag skill di profil.</span>
                             </template>
                         </div>
                     </div>
+                </div>
 
-                    <span class="text-[10px] text-slate-400 mt-4 block">
-                        Skor ilustratif untuk mendukung evaluasi, bukan keputusan akhir.
+                <!-- Right Column: Transparent MatchingEngine Progress & Breakdown -->
+                <div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-bold text-slate-800">MatchingEngine</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-100" x-text="evalData.match_badge"></span>
+                        </div>
+
+                        <!-- Circular Gauge -->
+                        <div class="flex flex-col items-center justify-center py-2">
+                            <div class="w-24 h-24 rounded-full border-4 flex flex-col items-center justify-center text-center shadow-inner"
+                                 :class="evalData.match_percentage >= 90 ? 'border-emerald-500' : (evalData.match_percentage >= 70 ? 'border-blue-600' : 'border-amber-500')">
+                                <span class="text-xl font-black text-slate-900 leading-tight" x-text="evalData.match_percentage + '%'"></span>
+                                <span class="text-[9px] font-bold uppercase"
+                                      :class="evalData.match_percentage >= 90 ? 'text-emerald-600' : (evalData.match_percentage >= 70 ? 'text-blue-600' : 'text-amber-600')">Match</span>
+                            </div>
+                            <div class="mt-3 w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-700 font-medium text-center leading-snug">
+                                <span class="font-bold text-slate-900" x-text="evalData.match_percentage + '% Match'"></span>
+                                <span> — Rincian: </span>
+                                <span x-text="evalData.summary_formula"></span>
+                            </div>
+                        </div>
+
+                        <!-- Breakdown 1: Fasilitas Aksesibilitas (Bobot 60%) -->
+                        <div class="mt-3 pt-3 border-t border-slate-100 space-y-1.5">
+                            <div class="flex items-center justify-between text-[11px] font-bold text-slate-800">
+                                <span x-text="'Fasilitas Aksesibilitas (Bobot ' + (evalData.accessibility?.weight ?? 60) + '%)'"></span>
+                                <span class="text-blue-700" x-text="(evalData.accessibility?.matched ?? 0) + '/' + (evalData.accessibility?.total ?? 0) + ' (' + (evalData.accessibility?.score ?? 0) + '%)'"></span>
+                            </div>
+                            <div class="space-y-1">
+                                <template x-for="feat in evalData.accessibility?.breakdown ?? []" :key="feat.feature">
+                                    <div class="flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded-lg"
+                                         :class="feat.is_available ? 'bg-emerald-50/70 text-slate-800' : 'bg-amber-50/70 text-slate-700'">
+                                        <div class="flex items-center gap-1.5 min-w-0">
+                                            <span x-show="feat.is_available" class="text-emerald-600 font-bold">✓</span>
+                                            <span x-show="!feat.is_available" class="text-amber-600 font-bold">!</span>
+                                            <span class="font-medium truncate" x-text="feat.feature"></span>
+                                        </div>
+                                        <span class="text-[10px] font-semibold flex-shrink-0"
+                                              :class="feat.is_available ? 'text-emerald-700' : 'text-amber-700'"
+                                              x-text="feat.status"></span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- Breakdown 2: Kecocokan Skill (Bobot 40%) -->
+                        <div class="mt-3 pt-3 border-t border-slate-100 space-y-1.5" x-show="evalData.is_weighted">
+                            <div class="flex items-center justify-between text-[11px] font-bold text-slate-800">
+                                <span>Kecocokan Skill Tag (Bobot 40%)</span>
+                                <span class="text-blue-700" x-text="(evalData.skills_matching?.matched ?? 0) + '/' + (evalData.skills_matching?.total ?? 0) + ' (' + (evalData.skills_matching?.score ?? 0) + '%)'"></span>
+                            </div>
+                            <div class="space-y-1">
+                                <template x-for="sk in evalData.skills_matching?.breakdown ?? []" :key="sk.skill">
+                                    <div class="flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded-lg"
+                                         :class="sk.is_matched ? 'bg-emerald-50/70 text-slate-800' : 'bg-rose-50/60 text-slate-700'">
+                                        <div class="flex items-center gap-1.5 min-w-0">
+                                            <span x-show="sk.is_matched" class="text-emerald-600 font-bold">✓</span>
+                                            <span x-show="!sk.is_matched" class="text-rose-500 font-bold">✕</span>
+                                            <span class="font-medium truncate" x-text="sk.skill"></span>
+                                        </div>
+                                        <span class="text-[10px] font-semibold flex-shrink-0"
+                                              :class="sk.is_matched ? 'text-emerald-700' : 'text-rose-700'"
+                                              x-text="sk.status"></span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+
+                    <span class="text-[10px] text-slate-400 block">
+                        Rincian dihitung real-time berdasarkan kebutuhan aksesibilitas & skill profil kandidat terhadap lowongan.
                     </span>
                 </div>
             </div>

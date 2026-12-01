@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
 
 class HrdSettingsController extends Controller
@@ -60,6 +61,12 @@ class HrdSettingsController extends Controller
             'location' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'website' => ['nullable', 'string', 'max:255'],
+            'hr_name' => ['nullable', 'string', 'max:150'],
+            'avatar' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ], [
+            'avatar.image' => 'Berkas foto profil harus berupa gambar.',
+            'avatar.mimes' => 'Format foto profil harus JPG, JPEG, PNG, atau WEBP.',
+            'avatar.max' => 'Ukuran foto profil maksimal 2 MB.',
         ]);
 
         $company->update([
@@ -68,6 +75,26 @@ class HrdSettingsController extends Controller
             'phone' => $validated['phone'] ?? null,
             'website' => $validated['website'] ?? null,
         ]);
+
+        $userUpdated = false;
+        if (! empty($validated['hr_name']) && $validated['hr_name'] !== $user->name) {
+            $user->name = trim($validated['hr_name']);
+            $user->full_name = trim($validated['hr_name']);
+            $userUpdated = true;
+        }
+
+        if ($request->hasFile('avatar')) {
+            if ($user->avatar && ! str_starts_with($user->avatar, 'http') && Storage::disk('public')->exists($user->avatar)) {
+                Storage::disk('public')->delete($user->avatar);
+            }
+
+            $user->avatar = $request->file('avatar')->store('avatars', 'public');
+            $userUpdated = true;
+        }
+
+        if ($userUpdated) {
+            $user->save();
+        }
 
         return redirect()->route('hrd.pengaturan.index', ['tab' => 'profil'])
             ->with('success', 'Profil perusahaan berhasil diperbarui.');

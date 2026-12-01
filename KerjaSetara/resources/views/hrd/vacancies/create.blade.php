@@ -216,6 +216,17 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Skill Tags Required (For MatchingEngine 40% Weight) -->
+            <div class="pt-2">
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Tag Keahlian / Skill Utama yang Dibutuhkan (Pisahkan dengan koma)</label>
+                <input type="text"
+                       name="required_skills_input"
+                       value="{{ old('required_skills_input') }}"
+                       placeholder="Contoh: Figma, UI/UX Design, Usability Testing, Prototyping"
+                       class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                <span class="text-[10px] text-slate-400 mt-1 block">Digunakan oleh MatchingEngine (bobot 40%) bersama fasilitas aksesibilitas (bobot 60%) untuk menghitung skor kecocokan pelamar.</span>
+            </div>
         </div>
 
         <!-- ══════════════════════════════════════════════════════════════════════

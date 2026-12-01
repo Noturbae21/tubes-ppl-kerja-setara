@@ -16,6 +16,7 @@ use App\Http\Controllers\Hrd\HrdSettingsController;
 use App\Http\Controllers\Hrd\HrdVacancyController;
 use App\Http\Controllers\JobController;
 use App\Http\Controllers\KandidatController;
+use App\Http\Controllers\NotificationController;
 use Illuminate\Support\Facades\Route;
 
 // ─── Public Landing Page ──────────────────────────────────────────────────────
@@ -73,6 +74,11 @@ Route::middleware('auth')->group(function () {
     // Alur Dukungan Kata Sandi Sementara / Ganti Password Pertama
     Route::get('/ganti-password-pertama', [AuthController::class, 'showFirstTimePassword'])->name('password.first_time');
     Route::post('/ganti-password-pertama', [AuthController::class, 'updateFirstTimePassword'])->name('password.first_time.update');
+
+    // Notifications (Database-driven)
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead'])->name('notifications.markAllRead');
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markAsRead'])->name('notifications.markRead');
 
     Route::get('/dashboard', function () {
         $user = auth()->user();

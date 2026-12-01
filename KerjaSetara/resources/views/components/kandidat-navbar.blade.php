@@ -66,20 +66,72 @@
                 </a>
 
                 @auth
-                <!-- Notification Dropdown -->
-                <div class="relative" @click.outside="notifOpen = false">
+                @php
+                    $navNotifications = auth()->user()->appNotifications()->latest()->take(10)->get();
+                    $navUnreadCount = auth()->user()->unreadNotificationsCount();
+                    $navNotifPayload = $navNotifications->map(fn ($n) => [
+                        'id' => $n->id,
+                        'type' => $n->type,
+                        'title' => $n->title,
+                        'message' => $n->message,
+                        'link' => $n->link ?? route('kandidat.riwayat'),
+                        'is_read' => (bool) $n->is_read,
+                        'time_ago' => $n->created_at?->diffForHumans() ?? 'Baru saja',
+                    ])->values();
+                @endphp
+                <!-- Notification Dropdown (Database-Driven) -->
+                <div class="relative"
+                     x-data="{
+                         unreadCount: {{ $navUnreadCount }},
+                         items: {{ Js::from($navNotifPayload) }},
+                         markRead(item) {
+                             const token = document.querySelector('meta[name=csrf-token]')?.content || '{{ csrf_token() }}';
+                             if (!item.is_read) {
+                                 item.is_read = true;
+                                 if (this.unreadCount > 0) this.unreadCount--;
+                                 fetch('{{ url('notifications') }}/' + item.id + '/read', {
+                                     method: 'POST',
+                                     headers: {
+                                         'X-CSRF-TOKEN': token,
+                                         'Accept': 'application/json',
+                                         'X-Requested-With': 'XMLHttpRequest'
+                                     },
+                                     keepalive: true
+                                 }).catch(() => {});
+                             }
+                             if (item.link) {
+                                 window.location.href = item.link;
+                             }
+                         },
+                         markAllRead() {
+                             const token = document.querySelector('meta[name=csrf-token]')?.content || '{{ csrf_token() }}';
+                             this.items.forEach(i => i.is_read = true);
+                             this.unreadCount = 0;
+                             fetch('{{ route('notifications.markAllRead') }}', {
+                                 method: 'POST',
+                                 headers: {
+                                     'X-CSRF-TOKEN': token,
+                                     'Accept': 'application/json',
+                                     'X-Requested-With': 'XMLHttpRequest'
+                                 }
+                             }).catch(() => {});
+                         }
+                     }"
+                     @click.outside="notifOpen = false">
                     <button @click="notifOpen = !notifOpen; profileOpen = false"
                             class="relative p-2 rounded-xl text-slate-600 hover:text-blue-900 hover:bg-slate-100 transition-colors focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none"
                             :aria-expanded="notifOpen.toString()"
                             aria-haspopup="true"
-                            aria-label="Pemberitahuan notifikasi baru (2 belum dibaca)">
+                            :aria-label="'Pemberitahuan notifikasi (' + unreadCount + ' belum dibaca)'">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                         </svg>
-                        <!-- Badge Counter -->
-                        <span class="absolute top-1 right-1 flex h-4 w-4">
+                        <!-- Dynamic Badge Counter (hidden when unreadCount === 0) -->
+                        <span x-show="unreadCount > 0"
+                              x-cloak
+                              class="absolute top-1 right-1 flex h-4 w-4">
                             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                            <span class="relative inline-flex rounded-full h-4 w-4 bg-blue-700 text-[10px] font-bold text-white items-center justify-center">2</span>
+                            <span class="relative inline-flex rounded-full h-4 w-4 bg-blue-700 text-[10px] font-bold text-white items-center justify-center" x-text="unreadCount > 9 ? '9+' : unreadCount"></span>
                         </span>
                     </button>
 
@@ -94,38 +146,53 @@
                          class="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-slate-150 py-3 z-50 overflow-hidden"
                          role="region"
                          aria-label="Daftar notifikasi terbaru">
-                        <div class="px-4 pb-2 border-b border-slate-100 flex items-center justify-between">
-                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Notifikasi Terkini</h3>
-                            <span class="text-[11px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">2 Baru</span>
-                        </div>
-                        <div class="divide-y divide-slate-100 max-h-80 overflow-y-auto">
-                            <!-- Item 1 -->
-                            <a href="{{ route('kandidat.riwayat') }}" class="flex items-start gap-3 p-3.5 hover:bg-slate-50 transition-colors">
-                                <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center flex-shrink-0 mt-0.5">
-                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                                    </svg>
-                                </div>
-                                <div class="flex-1 text-xs">
-                                    <p class="font-semibold text-slate-900 leading-snug">Lamaran Anda Diterima Sistem</p>
-                                    <p class="text-slate-500 mt-0.5">Berkas lamaran untuk UI/UX Designer di PT Tokopedia telah berhasil diajukan.</p>
-                                    <span class="text-[10px] text-slate-400 mt-1 block">10 menit yang lalu</span>
-                                </div>
-                            </a>
-                            <!-- Item 2 -->
-                            <div class="flex items-start gap-3 p-3.5 hover:bg-slate-50 transition-colors">
-                                <div class="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center flex-shrink-0 mt-0.5">
-                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                                    </svg>
-                                </div>
-                                <div class="flex-1 text-xs">
-                                    <p class="font-semibold text-slate-900 leading-snug">Rekomendasi Kecocokan Aksesibilitas 95%</p>
-                                    <p class="text-slate-500 mt-0.5">Ada lowongan baru di PT Bank Central Asia Tbk yang sesuai kebutuhan akomodasi Anda.</p>
-                                    <span class="text-[10px] text-slate-400 mt-1 block">1 jam yang lalu</span>
-                                </div>
+                        <div class="px-4 pb-2 border-b border-slate-100 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Notifikasi Terkini</h3>
+                                <span x-show="unreadCount > 0"
+                                      x-cloak
+                                      class="text-[11px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full"
+                                      x-text="unreadCount + ' Baru'"></span>
                             </div>
+                            <button type="button"
+                                    x-show="unreadCount > 0"
+                                    x-cloak
+                                    @click="markAllRead()"
+                                    class="text-[11px] font-semibold text-blue-700 hover:text-blue-900 hover:underline">
+                                Tandai dibaca
+                            </button>
                         </div>
+
+                        <div class="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+                            <template x-if="items.length === 0">
+                                <div class="p-6 text-center text-xs text-slate-400">
+                                    Belum ada notifikasi baru untuk Anda.
+                                </div>
+                            </template>
+
+                            <template x-for="item in items" :key="item.id">
+                                <button type="button"
+                                        @click="markRead(item)"
+                                        class="w-full text-left flex items-start gap-3 p-3.5 hover:bg-slate-50 transition-colors"
+                                        :class="!item.is_read ? 'bg-blue-50/40' : ''">
+                                    <div class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
+                                         :class="!item.is_read ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500'">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                                        </svg>
+                                    </div>
+                                    <div class="flex-1 text-xs min-w-0">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <p class="font-semibold text-slate-900 leading-snug truncate" x-text="item.title"></p>
+                                            <span x-show="!item.is_read" class="w-2 h-2 rounded-full bg-blue-600 flex-shrink-0"></span>
+                                        </div>
+                                        <p class="text-slate-500 mt-0.5 leading-relaxed" x-text="item.message"></p>
+                                        <span class="text-[10px] text-slate-400 mt-1 block" x-text="item.time_ago"></span>
+                                    </div>
+                                </button>
+                            </template>
+                        </div>
+
                         <div class="px-4 pt-2 border-t border-slate-100 text-center">
                             <a href="{{ route('kandidat.riwayat') }}" class="text-xs font-semibold text-blue-700 hover:text-blue-900">
                                 Lihat Semua Riwayat Lamaran →
@@ -143,10 +210,16 @@
                                 :aria-expanded="profileOpen.toString()"
                                 aria-haspopup="true"
                                 aria-label="Menu profil pengguna {{ auth()->user()->name }}">
-                            <!-- Avatar Circle with initial -->
-                            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-900 to-blue-700 text-white flex items-center justify-center font-bold text-sm shadow-xs">
-                                {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
-                            </div>
+                            <!-- Avatar Image or Initials Fallback -->
+                            @if(auth()->user()->avatar_url)
+                                <img src="{{ auth()->user()->avatar_url }}"
+                                     alt="Foto Profil {{ auth()->user()->name }}"
+                                     class="w-9 h-9 rounded-xl object-cover ring-2 ring-blue-100 shadow-xs">
+                            @else
+                                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-900 to-blue-700 text-white flex items-center justify-center font-bold text-sm shadow-xs">
+                                    {{ auth()->user()->initials }}
+                                </div>
+                            @endif
                             <div class="hidden lg:flex flex-col text-left">
                                 <span class="text-sm font-bold text-slate-900 leading-tight truncate max-w-[120px]">
                                     {{ auth()->user()->name }}

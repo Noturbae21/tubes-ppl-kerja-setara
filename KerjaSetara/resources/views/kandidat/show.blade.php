@@ -292,44 +292,33 @@
                     <div class="bg-white rounded-3xl p-6 border-2 border-blue-900/10 shadow-xl relative overflow-hidden"
                          aria-labelledby="matching-heading">
                         
-                        <!-- Top Header & Calibrated Category -->
+                        <!-- Top Header -->
                         <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
                             <div class="flex items-center gap-2">
                                 <h2 id="matching-heading" class="text-sm font-bold text-slate-800">
                                     Kecocokan Aksesibilitas Anda
                                 </h2>
-                                <span class="text-slate-400 text-xs cursor-help" title="Dihitung oleh MatchingEngine berdasarkan preferensi aksesibilitas profil Anda dan fasilitas terdaftar lowongan ini">ⓘ</span>
+                                <span class="text-slate-400 text-xs cursor-help" title="Dihitung oleh MatchingEngine berdasarkan seluruh preferensi aksesibilitas di profil Anda dan fasilitas terdaftar lowongan ini">ⓘ</span>
                             </div>
                             <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
                                 MatchingEngine
                             </span>
                         </div>
 
-                        <!-- Candidate Profile Calibrator Dropdown -->
-                        <div class="mb-4 bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
-                            <label for="cat-selector" class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
-                                Profil Kalibrasi Kebutuhan:
-                            </label>
-                            <form action="{{ route('kandidat.lowongan.show', $vacancy->id) }}" method="GET" id="cat-form">
-                                <select name="cat"
-                                        id="cat-selector"
-                                        onchange="document.getElementById('cat-form').submit()"
-                                        class="w-full py-1.5 px-2.5 bg-white rounded-xl border border-slate-200 text-xs font-bold text-blue-900 focus:ring-2 focus:ring-blue-600 focus:outline-none cursor-pointer">
-                                    <option value="fisik" {{ $matching['candidate_category'] === 'fisik' ? 'selected' : '' }}>
-                                        ♿ Disabilitas Fisik (Kursi Roda / Mobilitas)
-                                    </option>
-                                    <option value="komunikasi" {{ $matching['candidate_category'] === 'komunikasi' ? 'selected' : '' }}>
-                                        🧏 Sensorik (Tunarungu & Wicara / BISINDO)
-                                    </option>
-                                    <option value="digital" {{ $matching['candidate_category'] === 'digital' ? 'selected' : '' }}>
-                                        🔊 Penglihatan (Screen Reader / Low Vision)
-                                    </option>
-                                    <option value="neurodiverse" {{ $matching['candidate_category'] === 'neurodiverse' ? 'selected' : '' }}>
-                                        🧠 Neurodiverse (Sensori / Quiet Room)
-                                    </option>
-                                </select>
-                            </form>
-                        </div>
+                        @if(auth()->check() && empty($hasAccessibilityPreferences))
+                            <div class="mb-4 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
+                                <p class="font-semibold leading-snug">
+                                    Anda belum melengkapi preferensi aksesibilitas di profil Anda.
+                                </p>
+                                <p class="text-[11px] text-amber-800 leading-relaxed">
+                                    Lengkapi daftar kebutuhan aksesibilitas agar MatchingEngine dapat mencocokkan semua kebutuhan Anda dengan fasilitas lowongan ini secara akurat.
+                                </p>
+                                <a href="{{ route('kandidat.profil', ['tab' => 'accessibility']) }}"
+                                   class="inline-flex items-center gap-1 text-[11px] font-bold text-blue-900 hover:underline">
+                                    Lengkapi Profil Aksesibilitas →
+                                </a>
+                            </div>
+                        @endif
 
                         <!-- Circular Percentage Indicator (Gauge Donut) -->
                         <div class="text-center py-2 flex flex-col items-center">
@@ -374,13 +363,26 @@
                             <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold border {{ $statusColor }} mb-2">
                                 <span>{{ $statusText }}</span>
                             </div>
+
+                            <!-- Transparent Formula Summary -->
+                            <div class="w-full mt-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-700 leading-snug text-left">
+                                <span class="font-bold text-slate-900 block mb-0.5">Rincian Perhitungan:</span>
+                                <span>{{ $summaryFormula ?? ($matching['summary_formula'] ?? '') }}</span>
+                            </div>
                         </div>
 
-                        <!-- Rincian Pencocokan System (Figma Style) -->
+                        <!-- Rincian Pencocokan System (Fasilitas Aksesibilitas - Bobot 60%) -->
                         <div class="mt-3 pt-3 border-t border-slate-100 space-y-2">
-                            <span class="text-[11px] font-bold text-slate-700 block">
-                                Rincian Pencocokan System:
-                            </span>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-bold text-slate-700">
+                                    Rincian Pencocokan System:
+                                </span>
+                                @if(isset($accessibilitySummary))
+                                    <span class="text-[10px] font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                                        Bobot {{ $accessibilitySummary['weight'] }}% · {{ $accessibilitySummary['matched'] }}/{{ $accessibilitySummary['total'] }} ({{ $accessibilitySummary['score'] }}%)
+                                    </span>
+                                @endif
+                            </div>
                             <ul class="space-y-1.5">
                                 @foreach($breakdownList as $item)
                                     <li class="flex items-center justify-between text-xs py-1 px-2.5 rounded-xl {{ $item['is_available'] ? 'bg-emerald-50/60 text-slate-800' : 'bg-amber-50/60 text-slate-700' }}">
@@ -403,6 +405,41 @@
                                 @endforeach
                             </ul>
                         </div>
+
+                        <!-- Rincian Kecocokan Skill / Keahlian (Bobot 40%) -->
+                        @if(! empty($isWeighted) && ! empty($skillBreakdown))
+                            <div class="mt-3 pt-3 border-t border-slate-100 space-y-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[11px] font-bold text-slate-700">
+                                        Kecocokan Keahlian / Skill Tag:
+                                    </span>
+                                    <span class="text-[10px] font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                                        Bobot {{ $skillSummary['weight'] }}% · {{ $skillSummary['matched'] }}/{{ $skillSummary['total'] }} ({{ $skillSummary['score'] }}%)
+                                    </span>
+                                </div>
+                                <ul class="space-y-1.5">
+                                    @foreach($skillBreakdown as $sk)
+                                        <li class="flex items-center justify-between text-xs py-1 px-2.5 rounded-xl {{ $sk['is_matched'] ? 'bg-emerald-50/60 text-slate-800' : 'bg-rose-50/60 text-slate-700' }}">
+                                            <div class="flex items-center gap-2">
+                                                @if($sk['is_matched'])
+                                                    <svg class="w-4 h-4 text-emerald-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                                                    </svg>
+                                                @else
+                                                    <svg class="w-4 h-4 text-rose-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
+                                                    </svg>
+                                                @endif
+                                                <span class="font-medium text-xs">{{ $sk['skill'] }}</span>
+                                            </div>
+                                            <span class="text-[11px] font-semibold {{ $sk['is_matched'] ? 'text-emerald-700' : 'text-rose-700' }}">
+                                                ({{ $sk['status'] }})
+                                            </span>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
 
                         <!-- Calibration Footer Note -->
                         <div class="mt-4 p-3 bg-blue-50/60 rounded-2xl border border-blue-100/80 text-[11px] text-blue-900 leading-relaxed flex items-start gap-2">

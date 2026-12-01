@@ -11,14 +11,16 @@
         title: '',
         job_type: 'Full-Time',
         salary_estimate: '',
+        required_skills_input: '',
         tags: []
     },
-    openEditModal(id, title, jobType, salary, tags) {
+    openEditModal(id, title, jobType, salary, tags, requiredSkillsInput) {
         this.editData = {
             id: id,
             title: title,
             job_type: jobType,
             salary_estimate: salary,
+            required_skills_input: requiredSkillsInput || '',
             tags: Array.isArray(tags) ? [...tags] : []
         };
         this.editModalOpen = true;
@@ -166,7 +168,7 @@
                                 <div class="flex items-center justify-center gap-3">
                                     <!-- 1. Edit (Pensil) -->
                                     <button type="button"
-                                            @click="openEditModal({{ $v->id }}, '{{ addslashes($v->title) }}', '{{ $v->job_type }}', '{{ addslashes($v->formatted_salary) }}', {{ json_encode($tags) }})"
+                                            @click="openEditModal({{ $v->id }}, '{{ addslashes($v->title) }}', '{{ $v->job_type }}', '{{ addslashes($v->formatted_salary) }}', {{ json_encode($tags) }}, '{{ addslashes(implode(', ', (array) ($v->required_skills ?? []))) }}')"
                                             class="text-slate-400 hover:text-blue-700 transition-colors p-1"
                                             title="Edit Lowongan">
                                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -293,6 +295,16 @@
                                placeholder="Rp 8-12 juta / bulan"
                                class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600">
                     </div>
+                </div>
+
+                <!-- Tag Keahlian / Skill Utama -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Tag Keahlian / Skill Dibutuhkan (Pisahkan dengan koma)</label>
+                    <input type="text"
+                           name="required_skills_input"
+                           x-model="editData.required_skills_input"
+                           placeholder="Contoh: Figma, UI/UX Design, Usability Testing"
+                           class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600">
                 </div>
 
                 <!-- Fasilitas Aksesibilitas (Multi-Select Chips & Dropdown) -->
