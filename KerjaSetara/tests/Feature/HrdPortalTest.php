@@ -219,6 +219,32 @@ class HrdPortalTest extends TestCase
         $this->assertEquals('Jakarta Pusat', $this->company->location);
     }
 
+    public function test_security_settings_show_only_the_current_device_from_user_agent(): void
+    {
+        $response = $this->actingAs($this->hrdUser)
+            ->withHeaders([
+                'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            ])
+            ->get(route('hrd.pengaturan.index', ['tab' => 'keamanan']));
+
+        $response->assertOk();
+        $response->assertSee('Windows · Chrome');
+        $response->assertSee('Aktif sekarang · perangkat ini');
+        $response->assertDontSee('MacBook Pro');
+        $response->assertDontSee('Surabaya, Indonesia');
+        $response->assertDontSee('Keluar dari Semua Perangkat Lain');
+    }
+
+    public function test_security_settings_do_not_guess_an_unrecognized_device(): void
+    {
+        $response = $this->actingAs($this->hrdUser)
+            ->withHeaders(['User-Agent' => 'UnknownBrowser/1.0'])
+            ->get(route('hrd.pengaturan.index', ['tab' => 'keamanan']));
+
+        $response->assertOk();
+        $response->assertSee('Perangkat tidak dikenali · Peramban tidak dikenali');
+    }
+
     public function test_perusahaan_route_aliases_redirect_to_hrd(): void
     {
         $response = $this->actingAs($this->hrdUser)->get('/perusahaan/dashboard');

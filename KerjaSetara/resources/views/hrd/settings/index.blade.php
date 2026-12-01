@@ -522,54 +522,31 @@
             <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4 flex flex-col justify-between">
                 <div>
                     <h4 class="text-xs font-bold text-slate-900">Sesi Perangkat Aktif</h4>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Tinjau perangkat yang masuk ke akun HR Anda.</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Informasi sesi dari perangkat yang sedang Anda gunakan.</p>
 
                     <div class="mt-4 space-y-3">
-                        <!-- Perangkat 1: Sesi Ini -->
                         <div class="p-4 rounded-xl border border-slate-200 bg-white flex items-center justify-between">
                             <div class="flex items-center gap-3">
                                 <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-700">
                                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h14a2 2 0 012 2v14H3V5zm0 3h18"/>
                                     </svg>
                                 </div>
                                 <div>
-                                    <span class="text-xs font-bold text-slate-900 block">Windows PC – Chrome</span>
-                                    <span class="text-[10px] text-slate-400">Aktif Saat Ini – Surabaya, Indonesia</span>
+                                    <span class="text-xs font-bold text-slate-900 block">{{ $currentDevice }}</span>
+                                    <span class="text-[10px] text-slate-400">Aktif sekarang · perangkat ini</span>
                                 </div>
                             </div>
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                 ● Sesi ini
                             </span>
                         </div>
-
-                        <!-- Perangkat 2 -->
-                        <div class="p-4 rounded-xl border border-slate-200 bg-white flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-700">
-                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
-                                    </svg>
-                                </div>
-                                <div>
-                                    <span class="text-xs font-bold text-slate-900 block">MacBook Pro – Safari</span>
-                                    <span class="text-[10px] text-slate-400">2 hari lalu</span>
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </div>
 
                 <div class="pt-4 border-t border-slate-100">
-                    <button type="button"
-                            class="inline-flex items-center gap-2 text-xs font-bold text-rose-600 hover:text-rose-700 transition-colors">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-                        </svg>
-                        <span>Keluar dari Semua Perangkat Lain</span>
-                    </button>
                     <p class="text-[10px] text-slate-400 mt-2 leading-relaxed">
-                        Sesi saat ini tetap aktif. Anda tidak akan keluar dari perangkat ini. Daftar perangkat ini adalah contoh ilustratif.
+                        Sistem hanya dapat mengenali sistem operasi dan peramban dari informasi yang dikirim peramban; model perangkat dan lokasi tidak tersedia.
                     </p>
                 </div>
             </div>

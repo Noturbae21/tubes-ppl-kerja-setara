@@ -19,6 +19,7 @@ class HrdSettingsController extends Controller
     {
         $user = Auth::user();
         $company = $user->companyProfile ?? $user->getOrCreateCompanyProfile();
+        $currentDevice = $this->getCurrentDevice($request->userAgent());
 
         $activeTab = $request->query('tab', 'profil');
 
@@ -45,7 +46,7 @@ class HrdSettingsController extends Controller
             ],
         ];
 
-        return view('hrd.settings.index', compact('user', 'company', 'activeTab', 'availableFacilities'));
+        return view('hrd.settings.index', compact('user', 'company', 'activeTab', 'availableFacilities', 'currentDevice'));
     }
 
     /**
@@ -192,5 +193,37 @@ class HrdSettingsController extends Controller
 
         return redirect()->route('hrd.pengaturan.index', ['tab' => 'keamanan'])
             ->with('success', 'Kata sandi akun HR berhasil diperbarui.');
+    }
+
+    private function getCurrentDevice(?string $userAgent): string
+    {
+        $userAgent = strtolower($userAgent ?? '');
+
+        $browser = match (true) {
+            str_contains($userAgent, 'edg/') => 'Microsoft Edge',
+            str_contains($userAgent, 'opr/'), str_contains($userAgent, 'opera') => 'Opera',
+            str_contains($userAgent, 'samsungbrowser/') => 'Samsung Internet',
+            str_contains($userAgent, 'firefox/') => 'Firefox',
+            str_contains($userAgent, 'chromium/') => 'Chromium',
+            str_contains($userAgent, 'chrome/') => 'Chrome',
+            str_contains($userAgent, 'safari/') => 'Safari',
+            str_contains($userAgent, 'msie '), str_contains($userAgent, 'trident/') => 'Internet Explorer',
+            default => 'Peramban tidak dikenali',
+        };
+
+        $operatingSystem = match (true) {
+            str_contains($userAgent, 'iphone'),
+            str_contains($userAgent, 'ipad'),
+            str_contains($userAgent, 'ipod') => 'iOS',
+            str_contains($userAgent, 'android') => 'Android',
+            str_contains($userAgent, 'windows') => 'Windows',
+            str_contains($userAgent, 'macintosh'),
+            str_contains($userAgent, 'mac os x') => 'macOS',
+            str_contains($userAgent, 'linux'),
+            str_contains($userAgent, 'x11') => 'Linux',
+            default => 'Perangkat tidak dikenali',
+        };
+
+        return "{$operatingSystem} · {$browser}";
     }
 }
