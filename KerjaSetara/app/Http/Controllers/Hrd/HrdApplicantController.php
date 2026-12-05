@@ -97,6 +97,8 @@ class HrdApplicantController extends Controller
             'headline' => $user->headline ?? 'Kandidat KerjaSetara',
             'vacancy_title' => $application->jobVacancy->title,
             'status' => $application->status,
+            'decline_reason' => $application->decline_reason,
+            'responded_at' => $application->responded_at?->format('d M Y H:i'),
             'match_percentage' => $scoreData['percentage'],
             'match_badge' => $scoreData['badge'],
             'summary_formula' => $scoreData['summary_formula'],
@@ -126,7 +128,7 @@ class HrdApplicantController extends Controller
         $this->authorizeCompanyApplication($application);
 
         $validated = $request->validate([
-            'status' => ['required', 'string', 'in:pending,reviewed,interview,accepted,rejected'],
+            'status' => ['required', 'string', 'in:pending,reviewed,interview,offered,accepted,rejected'],
             'interview_method' => ['nullable', 'string', 'max:255'],
             'interview_at' => ['nullable', 'date'],
             'rejection_feedback' => ['nullable', 'string'],
@@ -138,6 +140,13 @@ class HrdApplicantController extends Controller
             $updateData['interview_at'] = ! empty($validated['interview_at']) ? Carbon::parse($validated['interview_at']) : Carbon::now()->addDays(3);
             $updateData['interview_method'] = $validated['interview_method'] ?? 'Online via Zoom Meeting (Tautan otomatis aktif 10 menit sebelum jadwal)';
             $updateData['interview_link'] = 'https://zoom.us/j/9876543210';
+        } elseif ($validated['status'] === 'offered') {
+            $application->loadMissing('jobVacancy.company');
+            $updateData['offer_status'] = 'offered';
+            $updateData['offer_salary'] = $application->offer_salary ?? ('Rp '.number_format($application->jobVacancy->salary_min ?? 6500000, 0, ',', '.').' bruto / bulan');
+            $updateData['offer_benefits'] = $application->offer_benefits ?? 'BPJS Kesehatan dan Ketenagakerjaan, serta tunjangan kerja inklusif.';
+            $updateData['offer_start_date'] = $application->offer_start_date ?? Carbon::now()->addDays(14);
+            $updateData['offer_facilities'] = $application->offer_facilities ?? 'Fasilitas aksesibilitas ramah disabilitas terkonfirmasi sesuai profil perusahaan.';
         } elseif ($validated['status'] === 'rejected') {
             $updateData['rejection_date'] = Carbon::now();
             if (! empty($validated['rejection_feedback'])) {
@@ -151,6 +160,7 @@ class HrdApplicantController extends Controller
             'pending' => 'Menunggu Review',
             'reviewed' => 'Menunggu Review',
             'interview' => 'Wawancara',
+            'offered' => 'Tawaran Kerja Dikirim',
             'accepted' => 'Diterima',
             'rejected' => 'Ditolak',
         ];

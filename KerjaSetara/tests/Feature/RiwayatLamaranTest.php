@@ -112,40 +112,69 @@ class RiwayatLamaranTest extends TestCase
     public function test_kandidat_can_accept_job_offer(): void
     {
         $app = JobApplication::where('user_id', $this->kandidat->id)
-            ->where('status', 'accepted')
+            ->where('status', 'offered')
             ->first();
 
         $this->assertNotNull($app);
 
         $response = $this->actingAs($this->kandidat)
-            ->post("/kandidat/lamaran/{$app->id}/terima-tawaran");
+            ->post("/kandidat/lamaran/{$app->id}/accept");
 
         $response->assertRedirect('/kandidat/lamaran');
         $response->assertSessionHas('success');
 
-        $this->assertDatabaseHas('job_applications', [
-            'id' => $app->id,
-            'offer_status' => 'accepted',
-        ]);
+        $app->refresh();
+        $this->assertEquals('accepted', $app->status);
+        $this->assertEquals('accepted', $app->offer_status);
+        $this->assertNotNull($app->responded_at);
+
+        $page = $this->actingAs($this->kandidat)->get('/kandidat/lamaran');
+        $page->assertStatus(200);
+        $page->assertSee('Tawaran Disetujui');
+        $page->assertSee('Lihat Surat Keputusan (SK)');
+        $page->assertSee('Diterima (1)');
+
+        // Verify HRD sees "Kandidat Menerima Tawaran"
+        $hrdUser = $app->jobVacancy->company->user;
+        $hrdPage = $this->actingAs($hrdUser)->get('/hrd/pelamar');
+        $hrdPage->assertStatus(200);
+        $hrdPage->assertSee('Kandidat Menerima Tawaran');
     }
 
     public function test_kandidat_can_reject_job_offer(): void
     {
         $app = JobApplication::where('user_id', $this->kandidat->id)
-            ->where('status', 'accepted')
+            ->where('status', 'offered')
             ->first();
 
         $this->assertNotNull($app);
 
         $response = $this->actingAs($this->kandidat)
-            ->post("/kandidat/lamaran/{$app->id}/tolak-tawaran");
+            ->post("/kandidat/lamaran/{$app->id}/decline", [
+                'decline_reason' => 'Menerima tawaran di perusahaan lain',
+            ]);
 
         $response->assertRedirect('/kandidat/lamaran');
         $response->assertSessionHas('success');
 
-        $this->assertDatabaseHas('job_applications', [
-            'id' => $app->id,
-            'offer_status' => 'rejected',
-        ]);
+        $app->refresh();
+        $this->assertEquals('declined_by_candidate', $app->status);
+        $this->assertEquals('declined', $app->offer_status);
+        $this->assertEquals('Menerima tawaran di perusahaan lain', $app->decline_reason);
+        $this->assertNotNull($app->responded_at);
+
+        $page = $this->actingAs($this->kandidat)->get('/kandidat/lamaran');
+        $page->assertStatus(200);
+        $page->assertSee('Tawaran Ditolak');
+        $page->assertSee('Lihat Ringkasan');
+        $page->assertSee('Diterima (0)');
+        $page->assertSee('Ditolak (2)');
+
+        // Verify HRD sees "Tawaran Ditolak Kandidat" and the reason
+        $hrdUser = $app->jobVacancy->company->user;
+        $hrdPage = $this->actingAs($hrdUser)->get('/hrd/pelamar');
+        $hrdPage->assertStatus(200);
+        $hrdPage->assertSee('Tawaran Ditolak Kandidat');
+        $hrdPage->assertSee('Menerima tawaran di perusahaan lain');
     }
 }

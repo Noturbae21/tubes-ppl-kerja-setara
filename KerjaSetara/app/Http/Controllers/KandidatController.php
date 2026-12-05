@@ -352,8 +352,8 @@ class KandidatController extends Controller
             'all' => $allApps->count(),
             'pending' => $allApps->filter(fn ($a) => in_array($a->status, ['pending', 'reviewed', 'shortlisted']))->count(),
             'interview' => $allApps->where('status', 'interview')->count(),
-            'accepted' => $allApps->where('status', 'accepted')->count(),
-            'rejected' => $allApps->filter(fn ($a) => in_array($a->status, ['rejected', 'cancelled']))->count(),
+            'accepted' => $allApps->filter(fn ($a) => in_array($a->status, ['offered', 'accepted']))->count(),
+            'rejected' => $allApps->filter(fn ($a) => in_array($a->status, ['rejected', 'cancelled', 'declined_by_candidate']))->count(),
         ];
 
         // Filter query
@@ -365,9 +365,9 @@ class KandidatController extends Controller
         } elseif ($activeStatus === 'interview') {
             $query->where('status', 'interview');
         } elseif ($activeStatus === 'accepted') {
-            $query->where('status', 'accepted');
+            $query->whereIn('status', ['offered', 'accepted']);
         } elseif ($activeStatus === 'rejected') {
-            $query->whereIn('status', ['rejected', 'cancelled']);
+            $query->whereIn('status', ['rejected', 'cancelled', 'declined_by_candidate']);
         }
 
         // Urutkan sesuai tahapan seleksi seperti pada mockup
@@ -376,9 +376,11 @@ class KandidatController extends Controller
                 WHEN status = 'interview' THEN 1
                 WHEN status = 'pending' THEN 2
                 WHEN status = 'reviewed' THEN 3
-                WHEN status = 'accepted' THEN 4
-                WHEN status = 'rejected' THEN 5
-                ELSE 6
+                WHEN status = 'offered' THEN 4
+                WHEN status = 'accepted' THEN 5
+                WHEN status = 'declined_by_candidate' THEN 6
+                WHEN status = 'rejected' THEN 7
+                ELSE 8
             END ASC
         ")->latest()->paginate(10)->withQueryString();
 
@@ -412,7 +414,7 @@ class KandidatController extends Controller
     }
 
     /**
-     * Menerima penawaran kerja (POST /kandidat/lamaran/{id}/terima-tawaran)
+     * Menerima penawaran kerja (POST /kandidat/lamaran/{id}/accept)
      */
     public function acceptOffer(Request $request, $id)
     {
@@ -420,7 +422,8 @@ class KandidatController extends Controller
             return redirect()->route('login')->with('error', 'Silakan masuk terlebih dahulu.');
         }
 
-        $application = JobApplication::where('id', $id)
+        $application = JobApplication::with(['jobVacancy.company'])
+            ->where('id', $id)
             ->where('user_id', Auth::id())
             ->firstOrFail();
 
@@ -430,14 +433,32 @@ class KandidatController extends Controller
         $application->update([
             'offer_status' => 'accepted',
             'status' => 'accepted',
+            'responded_at' => now(),
         ]);
 
+        // Notify HRD owner if available
+        $hrdUserId = $application->jobVacancy?->company?->user_id;
+        if ($hrdUserId) {
+            \App\Models\Notification::create([
+                'user_id' => $hrdUserId,
+                'type' => 'offer_accepted',
+                'title' => 'Kandidat Menerima Tawaran Kerja',
+                'message' => (Auth::user()->full_name ?? Auth::user()->name)." telah menyetujui penawaran kerja untuk posisi {$positionTitle}. Siap untuk proses onboarding.",
+                'link' => route('hrd.pelamar.index'),
+                'data' => [
+                    'application_id' => $application->id,
+                    'status' => 'accepted',
+                ],
+                'is_read' => false,
+            ]);
+        }
+
         return redirect()->route('kandidat.lamaran')
-            ->with('success', "Selamat! Anda telah resmi menyetujui penawaran kerja {$positionTitle} di {$companyName}. Tim HRD akan segera menghubungi Anda.");
+            ->with('success', "Selamat! Anda telah resmi menyetujui penawaran kerja {$positionTitle} di {$companyName}. Surat Keputusan (SK) Anda kini tersedia.");
     }
 
     /**
-     * Menolak penawaran kerja (POST /kandidat/lamaran/{id}/tolak-tawaran)
+     * Menolak penawaran kerja (POST /kandidat/lamaran/{id}/decline)
      */
     public function rejectOffer(Request $request, $id)
     {
@@ -445,16 +466,51 @@ class KandidatController extends Controller
             return redirect()->route('login')->with('error', 'Silakan masuk terlebih dahulu.');
         }
 
-        $application = JobApplication::where('id', $id)
+        $validated = $request->validate([
+            'decline_reason' => ['nullable', 'string', 'max:1000'],
+            'custom_reason' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $application = JobApplication::with(['jobVacancy.company'])
+            ->where('id', $id)
             ->where('user_id', Auth::id())
             ->firstOrFail();
+
+        $reason = trim((string) ($validated['decline_reason'] ?? ''));
+        if ($reason === 'Lainnya' && ! empty($validated['custom_reason'])) {
+            $reason = trim((string) $validated['custom_reason']);
+        }
+        if ($reason === '') {
+            $reason = 'Kandidat memilih untuk menolak penawaran kerja.';
+        }
 
         $positionTitle = $application->jobVacancy->title ?? 'Pekerjaan';
         $companyName = $application->jobVacancy->company->company_name ?? 'Perusahaan';
 
         $application->update([
-            'offer_status' => 'rejected',
+            'status' => 'declined_by_candidate',
+            'offer_status' => 'declined',
+            'decline_reason' => $reason,
+            'responded_at' => now(),
         ]);
+
+        // Notify HRD owner if available
+        $hrdUserId = $application->jobVacancy?->company?->user_id;
+        if ($hrdUserId) {
+            \App\Models\Notification::create([
+                'user_id' => $hrdUserId,
+                'type' => 'offer_declined',
+                'title' => 'Tawaran Ditolak Kandidat',
+                'message' => (Auth::user()->full_name ?? Auth::user()->name)." menolak penawaran kerja untuk posisi {$positionTitle}. Alasan: {$reason}",
+                'link' => route('hrd.pelamar.index'),
+                'data' => [
+                    'application_id' => $application->id,
+                    'status' => 'declined_by_candidate',
+                    'decline_reason' => $reason,
+                ],
+                'is_read' => false,
+            ]);
+        }
 
         return redirect()->route('kandidat.lamaran')
             ->with('success', "Konfirmasi penolakan tawaran untuk posisi {$positionTitle} di {$companyName} telah dikirimkan ke tim HRD.");

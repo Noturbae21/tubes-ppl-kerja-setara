@@ -4,19 +4,48 @@
 @section('meta_description', 'Pantau status lamaran pekerjaan dan tahapan seleksi rekrutmen inklusif Anda di KerjaSetara.')
 
 @section('content')
+<style>
+    @media print {
+        body * {
+            visibility: hidden;
+        }
+        #sk-printable-area, #sk-printable-area * {
+            visibility: visible;
+        }
+        #sk-printable-area {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            box-shadow: none !important;
+            border: none !important;
+        }
+        .no-print {
+            display: none !important;
+        }
+    }
+</style>
+
 <div class="bg-[#f8fafc] min-h-screen py-8 sm:py-10 text-slate-900"
      x-data="{
         activeTab: '{{ $activeStatus ?? 'all' }}',
         activeModal: null,
+        offerStep: 'detail',
+        declineReason: 'Menerima tawaran di perusahaan lain',
+        customReason: '',
         selectedApp: null,
 
         openModal(type, appData) {
             this.activeModal = type;
+            this.offerStep = 'detail';
+            this.declineReason = 'Menerima tawaran di perusahaan lain';
+            this.customReason = '';
             this.selectedApp = appData;
             document.body.classList.add('overflow-hidden');
         },
         closeModal() {
             this.activeModal = null;
+            this.offerStep = 'detail';
             this.selectedApp = null;
             document.body.classList.remove('overflow-hidden');
         }
@@ -156,10 +185,19 @@
                                 <span class="inline-flex items-center px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#fef9c3] text-[#854d0e] border border-amber-200/60">
                                     Menunggu Review HR
                                 </span>
-                            @elseif($app->status === 'accepted')
+                            @elseif($app->status === 'offered')
                                 <span class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#ecfdf5] text-[#065f46] border border-emerald-200/60">
                                     <span>Tawaran Kerja Diterima</span>
                                     <span aria-hidden="true">🎉</span>
+                                </span>
+                            @elseif($app->status === 'accepted')
+                                <span class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white shadow-2xs">
+                                    <span>Tawaran Disetujui</span>
+                                    <span aria-hidden="true">🎉</span>
+                                </span>
+                            @elseif($app->status === 'declined_by_candidate')
+                                <span class="inline-flex items-center px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-300">
+                                    Tawaran Ditolak
                                 </span>
                             @elseif($app->status === 'rejected')
                                 <span class="inline-flex items-center px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#fef2f2] text-[#991b1b] border border-rose-200/60">
@@ -207,21 +245,63 @@
                                     Batalkan Lamaran
                                 </button>
 
-                            @elseif($app->status === 'accepted')
+                            @elseif($app->status === 'offered')
                                 <!-- Tombol: Lihat Penawaran (Hijau) -->
                                 <button type="button"
                                         @click="openModal('offer', {{ json_encode([
                                             'id' => $app->id,
                                             'title' => $job->title ?? 'Customer Support',
+                                            'job_type' => ucfirst($job->job_type ?? 'Full-Time'),
+                                            'location' => $job->location ?? 'Jakarta',
                                             'company' => $company->company_name ?? 'PT Solusi Bersama',
-                                            'salary' => $app->offer_salary ?? 'Rp 6.500.000 / bulan + Tunjangan Makan & Transport',
-                                            'benefits' => $app->offer_benefits ?? 'Asuransi Kesehatan BPJS Lengkap, Tunjangan Komunikasi & Tunjangan Hari Raya (THR)',
+                                            'salary' => $app->offer_salary ?? 'Rp6.500.000 bruto / bulan',
+                                            'benefits' => $app->offer_benefits ?? 'BPJS Kesehatan dan Ketenagakerjaan, serta tunjangan internet Rp250.000 / bulan.',
                                             'start_date' => $app->formatted_offer_start_date,
-                                            'facilities' => $app->offer_facilities ?? 'Jalur landai/ramp kursi roda, lift aksesibel, meja kerja ergonomis (adjustable desk), toilet disabilitas, serta opsi kerja kombinasi hybrid (2 hari WFH).',
+                                            'facilities' => $app->offer_facilities ?? 'Akses kursi roda, lift dan toilet aksesibel; auto-caption pada rapat daring, komunikasi kerja berbasis teks, serta pendamping onboarding sesuai kebutuhan.',
                                             'offer_status' => $app->offer_status ?? 'offered'
                                         ]) }})"
-                                        class="w-full sm:w-auto bg-[#059669] hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none text-center">
+                                        class="w-full sm:w-auto bg-[#059669] hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none text-center cursor-pointer">
                                     Lihat Penawaran
+                                </button>
+
+                            @elseif($app->status === 'accepted')
+                                <!-- Tombol: Lihat Surat Keputusan (SK) -->
+                                <button type="button"
+                                        @click="openModal('sk', {{ json_encode([
+                                            'id' => $app->id,
+                                            'sk_number' => $app->sk_number,
+                                            'candidate_name' => $user->full_name ?? $user->name,
+                                            'title' => $job->title ?? 'Customer Support',
+                                            'job_type' => ucfirst($job->job_type ?? 'Full-Time'),
+                                            'location' => $job->location ?? 'Jakarta',
+                                            'company' => $company->company_name ?? 'PT Solusi Bersama',
+                                            'salary' => $app->offer_salary ?? 'Rp6.500.000 bruto / bulan',
+                                            'benefits' => $app->offer_benefits ?? 'BPJS Kesehatan dan Ketenagakerjaan, serta tunjangan internet Rp250.000 / bulan.',
+                                            'start_date' => $app->formatted_offer_start_date,
+                                            'facilities' => $app->offer_facilities ?? 'Akses kursi roda, lift dan toilet aksesibel; auto-caption pada rapat daring, komunikasi kerja berbasis teks, serta pendamping onboarding sesuai kebutuhan.',
+                                            'responded_at' => ($app->responded_at ?? $app->updated_at ?? now())->format('d M Y, H:i') . ' WIB'
+                                        ]) }})"
+                                        class="w-full sm:w-auto bg-[#059669] hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none text-center cursor-pointer">
+                                    Lihat Surat Keputusan (SK)
+                                </button>
+
+                            @elseif($app->status === 'declined_by_candidate')
+                                <!-- Tombol: Lihat Ringkasan (Read-Only) -->
+                                <button type="button"
+                                        @click="openModal('decline_summary', {{ json_encode([
+                                            'id' => $app->id,
+                                            'title' => $job->title ?? 'Customer Support',
+                                            'job_type' => ucfirst($job->job_type ?? 'Full-Time'),
+                                            'location' => $job->location ?? 'Jakarta',
+                                            'company' => $company->company_name ?? 'PT Solusi Bersama',
+                                            'salary' => $app->offer_salary ?? 'Rp6.500.000 bruto / bulan',
+                                            'benefits' => $app->offer_benefits ?? 'BPJS Kesehatan dan Ketenagakerjaan, serta tunjangan internet Rp250.000 / bulan.',
+                                            'start_date' => $app->formatted_offer_start_date,
+                                            'decline_reason' => $app->decline_reason ?? 'Menolak penawaran kerja.',
+                                            'responded_at' => ($app->responded_at ?? $app->updated_at ?? now())->format('d M Y, H:i') . ' WIB'
+                                        ]) }})"
+                                        class="w-full sm:w-auto border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none text-center cursor-pointer">
+                                    Lihat Ringkasan
                                 </button>
 
                             @elseif($app->status === 'rejected')
@@ -467,9 +547,9 @@
                         <span>Tawaran Kerja Diterima - <span x-text="selectedApp?.company"></span></span>
                     </h3>
                     <div class="mt-4">
-                        <h4 class="text-base font-bold text-slate-900" x-text="(selectedApp?.title || 'Customer Support') + ' (Full-Time)'"></h4>
+                        <h4 class="text-base font-bold text-slate-900" x-text="(selectedApp?.title || 'Customer Support') + ' (' + (selectedApp?.job_type || 'Full-Time') + ')'"></h4>
                         <p class="text-xs text-slate-500 mt-0.5">
-                            <span x-text="selectedApp?.company"></span> · Jakarta
+                            <span x-text="selectedApp?.company"></span> · <span x-text="selectedApp?.location || 'Jakarta'"></span>
                         </p>
                     </div>
                 </div>
@@ -486,7 +566,7 @@
                         <div>
                             <span class="text-xs text-slate-500 font-medium block">Gaji & tunjangan</span>
                             <span class="text-xs sm:text-sm font-semibold text-slate-900 leading-relaxed block mt-0.5">
-                                Rp6.500.000 bruto / bulan, BPJS Kesehatan dan Ketenagakerjaan, serta tunjangan internet Rp250.000 / bulan.
+                                <span x-text="selectedApp?.salary"></span><template x-if="selectedApp?.benefits"><span>, <span x-text="selectedApp?.benefits"></span></span></template>
                             </span>
                         </div>
                     </div>
@@ -500,9 +580,7 @@
                         </div>
                         <div>
                             <span class="text-xs text-slate-500 font-medium block">Tanggal mulai bekerja</span>
-                            <span class="text-xs sm:text-sm font-semibold text-slate-900 block mt-0.5">
-                                Senin, 2 November 2026
-                            </span>
+                            <span class="text-xs sm:text-sm font-semibold text-slate-900 block mt-0.5" x-text="selectedApp?.start_date"></span>
                         </div>
                     </div>
                 </div>
@@ -516,36 +594,93 @@
                     </div>
                     <div>
                         <span class="text-xs font-bold text-emerald-950 block">Fasilitas ramah disabilitas terkonfirmasi</span>
-                        <p class="text-xs text-emerald-900 mt-1 leading-relaxed">
-                            Akses kursi roda, lift dan toilet aksesibel; auto-caption pada rapat daring, komunikasi kerja berbasis teks, serta pendamping onboarding sesuai kebutuhan.
-                        </p>
+                        <p class="text-xs text-emerald-900 mt-1 leading-relaxed" x-text="selectedApp?.facilities"></p>
                     </div>
                 </div>
 
-                <!-- Disclaimer Info -->
-                <p class="text-[11px] text-slate-400 mt-4 leading-relaxed">
-                    Contoh penawaran untuk konsep desain. Gaji, fasilitas, dan tanggal mulai bersifat ilustratif, bukan informasi perusahaan yang terverifikasi.
-                </p>
+                <!-- Step 1: Footer Tombol Utama -->
+                <div x-show="offerStep === 'detail'" class="mt-6 pt-5 border-t border-slate-100 flex items-center justify-end gap-3">
+                    <button type="button"
+                            @click="offerStep = 'decline_form'"
+                            class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none cursor-pointer">
+                        Tolak Tawaran
+                    </button>
 
-                <!-- Footer: Tolak & Terima Penawaran -->
-                <div class="mt-6 pt-5 border-t border-slate-100 flex items-center justify-end gap-3">
-                    <!-- Form Tolak Tawaran -->
-                    <form method="POST" :action="'/kandidat/lamaran/' + selectedApp?.id + '/tolak-tawaran'">
+                    <button type="button"
+                            @click="offerStep = 'confirm_accept'"
+                            class="px-6 py-2.5 rounded-xl bg-[#059669] hover:bg-emerald-700 text-white text-sm font-semibold shadow-xs flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none transition-colors cursor-pointer">
+                        <span>Terima Penawaran Kerja</span>
+                    </button>
+                </div>
+
+                <!-- Step 2A: Konfirmasi Singkat Terima Penawaran -->
+                <div x-show="offerStep === 'confirm_accept'" x-cloak class="mt-6 pt-5 border-t border-slate-100">
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 mb-4">
+                        <h4 class="text-sm font-bold text-emerald-950">Konfirmasi Persetujuan Penawaran Kerja</h4>
+                        <p class="text-xs text-emerald-900 mt-1 leading-relaxed">
+                            Dengan menyetujui penawaran ini, status lamaran Anda akan resmi disahkan, tim HRD <strong x-text="selectedApp?.company"></strong> akan diberitahu untuk persiapan onboarding, dan Surat Keputusan (SK) Anda akan diterbitkan.
+                        </p>
+                    </div>
+                    <form method="POST" :action="'/kandidat/lamaran/' + selectedApp?.id + '/accept'" class="flex items-center justify-end gap-3">
                         @csrf
+                        <button type="button"
+                                @click="offerStep = 'detail'"
+                                class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-sm font-semibold transition-colors cursor-pointer">
+                            Kembali
+                        </button>
                         <button type="submit"
-                                onclick="return confirm('Apakah Anda yakin ingin menolak penawaran kerja ini?')"
-                                class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none cursor-pointer">
-                            Tolak Tawaran
+                                class="px-6 py-2.5 rounded-xl bg-[#059669] hover:bg-emerald-700 text-white text-sm font-semibold shadow-xs transition-colors cursor-pointer">
+                            Ya, Saya Terima Penawaran
                         </button>
                     </form>
+                </div>
 
-                    <!-- Form Terima Tawaran -->
-                    <form method="POST" :action="'/kandidat/lamaran/' + selectedApp?.id + '/terima-tawaran'">
+                <!-- Step 2B: Form Alasan Tolak Tawaran -->
+                <div x-show="offerStep === 'decline_form'" x-cloak class="mt-6 pt-5 border-t border-slate-100">
+                    <form method="POST" :action="'/kandidat/lamaran/' + selectedApp?.id + '/decline'" class="space-y-4">
                         @csrf
-                        <button type="submit"
-                                class="px-6 py-2.5 rounded-xl bg-[#059669] hover:bg-emerald-700 text-white text-sm font-semibold shadow-xs flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none transition-colors cursor-pointer">
-                            <span>Terima Penawaran Kerja</span>
-                        </button>
+                        <div>
+                            <h4 class="text-sm font-bold text-slate-900">Pilih Alasan Penolakan Tawaran</h4>
+                            <p class="text-xs text-slate-500 mt-0.5">Alasan Anda akan dikirimkan secara profesional kepada tim HRD.</p>
+                        </div>
+
+                        <div class="space-y-2 text-xs sm:text-sm text-slate-700">
+                            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                                <input type="radio" name="decline_reason" value="Menerima tawaran di perusahaan lain" x-model="declineReason" class="text-rose-600 focus:ring-rose-500">
+                                <span>Menerima tawaran di perusahaan lain</span>
+                            </label>
+                            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                                <input type="radio" name="decline_reason" value="Pertimbangan lokasi / jadwal kerja" x-model="declineReason" class="text-rose-600 focus:ring-rose-500">
+                                <span>Pertimbangan lokasi / jadwal kerja</span>
+                            </label>
+                            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                                <input type="radio" name="decline_reason" value="Kompensasi belum sesuai" x-model="declineReason" class="text-rose-600 focus:ring-rose-500">
+                                <span>Kompensasi belum sesuai</span>
+                            </label>
+                            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                                <input type="radio" name="decline_reason" value="Lainnya" x-model="declineReason" class="text-rose-600 focus:ring-rose-500">
+                                <span>Alasan lainnya</span>
+                            </label>
+                        </div>
+
+                        <div x-show="declineReason === 'Lainnya'" x-cloak>
+                            <label for="custom_reason" class="block text-xs font-semibold text-slate-700 mb-1">Tuliskan alasan Anda:</label>
+                            <textarea id="custom_reason" name="custom_reason" x-model="customReason" rows="2"
+                                      placeholder="Tuliskan alasan penolakan Anda secara singkat..."
+                                      class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"></textarea>
+                        </div>
+
+                        <div class="flex items-center justify-end gap-3 pt-2">
+                            <button type="button"
+                                    @click="offerStep = 'detail'"
+                                    class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-sm font-semibold transition-colors cursor-pointer">
+                                Kembali
+                            </button>
+                            <button type="submit"
+                                    class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-xs transition-colors cursor-pointer">
+                                Konfirmasi Tolak Tawaran
+                            </button>
+                        </div>
                     </form>
                 </div>
 
@@ -553,6 +688,181 @@
         </div>
     </div>
 
+
+    <!-- 2B. MODAL SURAT KEPUTUSAN PENERIMAAN KERJA (SK) -->
+    <div x-show="activeModal === 'sk'"
+         x-cloak
+         class="fixed inset-0 z-50 overflow-y-auto"
+         aria-labelledby="modal-sk-title"
+         role="dialog"
+         aria-modal="true">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity no-print"
+             x-show="activeModal === 'sk'"
+             @click="closeModal()"></div>
+
+        <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
+            <div id="sk-printable-area"
+                 class="relative transform overflow-hidden rounded-3xl bg-white p-6 sm:p-8 text-left shadow-2xl transition-all sm:my-8 w-full max-w-2xl border border-slate-200"
+                 x-show="activeModal === 'sk'">
+
+                <button type="button"
+                        @click="closeModal()"
+                        class="no-print absolute top-6 right-6 p-1.5 rounded-xl border border-slate-200 text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-colors"
+                        aria-label="Tutup Surat Keputusan">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+
+                <!-- Kop Dokumen Resmi -->
+                <div class="border-b-2 border-[#193a7c] pb-4 pr-8">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-widest text-emerald-700">Dokumen Resmi KerjaSetara</span>
+                            <h3 id="modal-sk-title" class="text-xl font-extrabold text-slate-900 tracking-tight mt-0.5">
+                                SURAT KEPUTUSAN PENERIMAAN KERJA (SK)
+                            </h3>
+                        </div>
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                            <span>✓</span> RESMI DISAHKAN
+                        </span>
+                    </div>
+                    <p class="text-xs font-mono text-slate-500 mt-2">
+                        Nomor SK: <strong class="text-slate-800" x-text="selectedApp?.sk_number"></strong>
+                    </p>
+                </div>
+
+                <!-- Isi Dokumen SK -->
+                <div class="mt-5 space-y-4 text-xs sm:text-sm text-slate-700">
+                    <p class="leading-relaxed">
+                        Berdasarkan hasil proses seleksi rekrutmen inklusif dan persetujuan penawaran kerja, dengan ini menerangkan bahwa:
+                    </p>
+
+                    <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2.5">
+                        <div class="grid grid-cols-3 gap-2">
+                            <span class="text-slate-500 font-medium">Nama Lengkap</span>
+                            <span class="col-span-2 font-bold text-slate-900" x-text="selectedApp?.candidate_name"></span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <span class="text-slate-500 font-medium">Perusahaan</span>
+                            <span class="col-span-2 font-bold text-slate-900" x-text="selectedApp?.company"></span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <span class="text-slate-500 font-medium">Posisi Jabatan</span>
+                            <span class="col-span-2 font-bold text-slate-900" x-text="(selectedApp?.title || '') + ' (' + (selectedApp?.job_type || 'Full-Time') + ')'"></span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <span class="text-slate-500 font-medium">Lokasi Penempatan</span>
+                            <span class="col-span-2 font-semibold text-slate-800" x-text="selectedApp?.location"></span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <span class="text-slate-500 font-medium">Gaji & Tunjangan</span>
+                            <span class="col-span-2 font-semibold text-slate-800">
+                                <span x-text="selectedApp?.salary"></span><template x-if="selectedApp?.benefits"><span>, <span x-text="selectedApp?.benefits"></span></span></template>
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <span class="text-slate-500 font-medium">Tanggal Mulai Kerja</span>
+                            <span class="col-span-2 font-bold text-emerald-800" x-text="selectedApp?.start_date"></span>
+                        </div>
+                    </div>
+
+                    <div class="bg-emerald-50/80 rounded-2xl p-4 border border-emerald-200">
+                        <span class="text-xs font-bold text-emerald-950 block">Fasilitas Ramah Disabilitas yang Dikonfirmasi</span>
+                        <p class="text-xs text-emerald-900 mt-1 leading-relaxed" x-text="selectedApp?.facilities"></p>
+                    </div>
+
+                    <div class="flex items-center justify-between text-xs text-slate-500 pt-2">
+                        <span>Disetujui kandidat pada: <strong class="text-slate-800" x-text="selectedApp?.responded_at"></strong></span>
+                        <span class="font-semibold text-emerald-700">Status: Siap Onboarding</span>
+                    </div>
+                </div>
+
+                <!-- Footer SK -->
+                <div class="no-print mt-6 pt-5 border-t border-slate-100 flex items-center justify-end gap-3">
+                    <button type="button"
+                            @click="closeModal()"
+                            class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-sm font-semibold transition-colors cursor-pointer">
+                        Tutup
+                    </button>
+                    <button type="button"
+                            @click="window.print()"
+                            class="px-6 py-2.5 rounded-xl bg-[#193a7c] hover:bg-blue-900 text-white text-sm font-semibold shadow-xs inline-flex items-center gap-2 transition-colors cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                        </svg>
+                        <span>Cetak / Unduh PDF</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2C. MODAL RINGKASAN PENOLAKAN TAWARAN (READ-ONLY) -->
+    <div x-show="activeModal === 'decline_summary'"
+         x-cloak
+         class="fixed inset-0 z-50 overflow-y-auto"
+         aria-labelledby="modal-decline-summary-title"
+         role="dialog"
+         aria-modal="true">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+             x-show="activeModal === 'decline_summary'"
+             @click="closeModal()"></div>
+
+        <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
+            <div class="relative transform overflow-hidden rounded-3xl bg-white p-6 sm:p-8 text-left shadow-2xl transition-all sm:my-8 w-full max-w-lg border border-slate-100"
+                 x-show="activeModal === 'decline_summary'">
+
+                <button type="button"
+                        @click="closeModal()"
+                        class="absolute top-6 right-6 p-1.5 rounded-xl border border-slate-200 text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-colors"
+                        aria-label="Tutup ringkasan penawaran">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+
+                <div class="pr-8">
+                    <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-300 mb-2">
+                        Tawaran Ditolak (Read-Only)
+                    </span>
+                    <h3 id="modal-decline-summary-title" class="text-xl font-bold text-slate-900 tracking-tight">
+                        Ringkasan Penawaran Kerja
+                    </h3>
+                    <p class="text-sm font-semibold text-slate-700 mt-1">
+                        <span x-text="selectedApp?.title"></span> · <span x-text="selectedApp?.company"></span>
+                    </p>
+                </div>
+
+                <div class="mt-4 rounded-2xl border border-slate-200 p-4 space-y-3 text-xs sm:text-sm bg-slate-50/70">
+                    <div>
+                        <span class="text-xs text-slate-500 block">Gaji & Tunjangan yang Ditawarkan</span>
+                        <span class="font-semibold text-slate-900">
+                            <span x-text="selectedApp?.salary"></span><template x-if="selectedApp?.benefits"><span>, <span x-text="selectedApp?.benefits"></span></span></template>
+                        </span>
+                    </div>
+                    <div class="pt-2 border-t border-slate-200/70">
+                        <span class="text-xs text-slate-500 block">Tanggal Mulai yang Direncanakan</span>
+                        <span class="font-semibold text-slate-900" x-text="selectedApp?.start_date"></span>
+                    </div>
+                </div>
+
+                <div class="mt-4 rounded-2xl bg-rose-50/70 border border-rose-200 p-4">
+                    <span class="text-xs font-bold text-rose-900 block">Alasan Penolakan Anda</span>
+                    <p class="text-xs sm:text-sm text-rose-800 mt-1 leading-relaxed" x-text="selectedApp?.decline_reason"></p>
+                    <p class="text-[11px] text-rose-600 mt-2">Direspons pada: <span x-text="selectedApp?.responded_at"></span></p>
+                </div>
+
+                <div class="mt-6 pt-5 border-t border-slate-100 flex items-center justify-end">
+                    <button type="button"
+                            @click="closeModal()"
+                            class="px-6 py-2.5 rounded-xl bg-[#193a7c] hover:bg-blue-900 text-white text-sm font-semibold shadow-xs transition-colors cursor-pointer">
+                        Tutup
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- 3. MODAL KONFIRMASI BATALKAN LAMARAN (Sesuai Desain Figma) -->
     <div x-show="activeModal === 'cancel'"

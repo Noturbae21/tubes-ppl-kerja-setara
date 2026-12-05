@@ -343,7 +343,7 @@ class JobApplicationSeeder extends Seeder
                 ]
             );
 
-            // Row 3: Customer Support di PT Solusi Bersama (Tawaran Kerja Diterima)
+            // Row 3: Customer Support di PT Solusi Bersama (Tawaran Kerja Diterima / Offered)
             JobApplication::updateOrCreate(
                 [
                     'user_id' => $cand->id,
@@ -354,15 +354,17 @@ class JobApplicationSeeder extends Seeder
                     'portfolio_url' => null,
                     'accessibility_notes' => 'Fasilitas akses kursi roda dan meja fleksibel.',
                     'consent_agreement' => true,
-                    'status' => 'accepted',
+                    'status' => 'offered',
                     'created_at' => Carbon::create(2026, 10, 1, 11, 20, 0),
-                    'offer_salary' => 'Rp 6.500.000 / bulan + Tunjangan Makan & Transport',
-                    'offer_benefits' => 'Asuransi Kesehatan BPJS Kesehatan & Ketenagakerjaan Lengkap, Tunjangan Hari Raya (THR)',
+                    'offer_salary' => 'Rp6.500.000 bruto / bulan',
+                    'offer_benefits' => 'BPJS Kesehatan dan Ketenagakerjaan, serta tunjangan internet Rp250.000 / bulan.',
                     'offer_start_date' => Carbon::create(2026, 11, 2),
-                    'offer_facilities' => 'Jalur landai/ramp kursi roda, lift aksesibel, meja kerja ergonomis (adjustable desk), toilet disabilitas, serta opsi kerja kombinasi hybrid (2 hari WFH).',
-                    'offer_notes' => 'Selamat bergabung! Paket penawaran resmi telah dikirim ke email kandidat Anda.',
+                    'offer_facilities' => 'Akses kursi roda, lift dan toilet aksesibel; auto-caption pada rapat daring, komunikasi kerja berbasis teks, serta pendamping onboarding sesuai kebutuhan.',
+                    'offer_notes' => 'Selamat bergabung! Paket penawaran resmi telah dikirim oleh tim rekrutmen PT Solusi Bersama.',
                     'offer_status' => 'offered',
                     'offer_letter_url' => '#',
+                    'decline_reason' => null,
+                    'responded_at' => null,
                 ]
             );
 

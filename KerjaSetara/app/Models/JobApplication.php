@@ -34,6 +34,8 @@ class JobApplication extends Model
         'rejection_date',
         'cancelled_at',
         'cancellation_reason',
+        'decline_reason',
+        'responded_at',
     ];
 
     protected $casts = [
@@ -42,6 +44,7 @@ class JobApplication extends Model
         'offer_start_date' => 'date',
         'rejection_date' => 'date',
         'cancelled_at' => 'datetime',
+        'responded_at' => 'datetime',
     ];
 
     public function user(): BelongsTo
@@ -97,7 +100,9 @@ class JobApplication extends Model
             'interview' => 'Tahap Wawancara',
             'pending', 'reviewed' => 'Menunggu Review HR',
             'shortlisted' => 'Lolos Berkas',
-            'accepted' => 'Tawaran Kerja Diterima 🎉',
+            'offered' => 'Tawaran Kerja Diterima 🎉',
+            'accepted' => 'Tawaran Disetujui 🎉',
+            'declined_by_candidate' => 'Tawaran Ditolak',
             'rejected' => 'Tidak Dilanjutkan',
             'cancelled' => 'Dibatalkan',
             default => ucfirst($this->status),
@@ -112,8 +117,8 @@ class JobApplication extends Model
         return match ($this->status) {
             'pending', 'reviewed', 'shortlisted' => 'pending',
             'interview' => 'interview',
-            'accepted' => 'accepted',
-            'rejected', 'cancelled' => 'rejected',
+            'offered', 'accepted' => 'accepted',
+            'rejected', 'cancelled', 'declined_by_candidate' => 'rejected',
             default => 'all',
         };
     }
@@ -127,11 +132,23 @@ class JobApplication extends Model
             'interview' => 'bg-[#fef3c7] text-[#92400e] border border-amber-200/60',
             'pending', 'reviewed' => 'bg-[#fef9c3] text-[#854d0e] border border-amber-200/60',
             'shortlisted' => 'bg-blue-50 text-blue-800 border border-blue-200',
-            'accepted' => 'bg-[#ecfdf5] text-[#065f46] border border-emerald-200/60',
+            'offered' => 'bg-[#ecfdf5] text-[#065f46] border border-emerald-200/60',
+            'accepted' => 'bg-emerald-600 text-white border border-emerald-700',
+            'declined_by_candidate' => 'bg-slate-100 text-slate-700 border border-slate-300',
             'rejected' => 'bg-[#fef2f2] text-[#991b1b] border border-rose-200/60',
             'cancelled' => 'bg-slate-100 text-slate-600 border border-slate-200',
             default => 'bg-slate-100 text-slate-700 border-slate-200',
         };
+    }
+
+    /**
+     * Nomor Surat Keputusan (SK) otomatis untuk penawaran yang disetujui.
+     */
+    public function getSkNumberAttribute(): string
+    {
+        $year = ($this->responded_at ?? $this->updated_at ?? now())->format('Y');
+
+        return sprintf('SK/KS/%s/%04d', $year, $this->id);
     }
 
     /**

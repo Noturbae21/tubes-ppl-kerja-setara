@@ -101,7 +101,9 @@
                         <option value="all" {{ empty($status) || $status === 'all' ? 'selected' : '' }}>Semua Status</option>
                         <option value="pending" {{ $status === 'pending' ? 'selected' : '' }}>Menunggu Review</option>
                         <option value="interview" {{ $status === 'interview' ? 'selected' : '' }}>Wawancara</option>
-                        <option value="accepted" {{ $status === 'accepted' ? 'selected' : '' }}>Diterima</option>
+                        <option value="offered" {{ $status === 'offered' ? 'selected' : '' }}>Tawaran Dikirim</option>
+                        <option value="accepted" {{ $status === 'accepted' ? 'selected' : '' }}>Kandidat Menerima Tawaran</option>
+                        <option value="declined_by_candidate" {{ $status === 'declined_by_candidate' ? 'selected' : '' }}>Tawaran Ditolak Kandidat</option>
                         <option value="rejected" {{ $status === 'rejected' ? 'selected' : '' }}>Ditolak</option>
                     </select>
                     <svg class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -147,13 +149,17 @@
 
                             $statusStyle = match($app->status) {
                                 'interview' => 'bg-blue-50 text-blue-700 border-blue-200',
-                                'accepted' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                                'offered' => 'bg-teal-50 text-teal-700 border-teal-200',
+                                'accepted' => 'bg-emerald-100 text-emerald-800 border-emerald-300',
+                                'declined_by_candidate' => 'bg-slate-100 text-slate-700 border-slate-300',
                                 'rejected' => 'bg-rose-50 text-rose-700 border-rose-200',
                                 default => 'bg-amber-50 text-amber-700 border-amber-200',
                             };
                             $statusText = match($app->status) {
                                 'interview' => 'Wawancara',
-                                'accepted' => 'Diterima',
+                                'offered' => 'Tawaran Dikirim',
+                                'accepted' => 'Kandidat Menerima Tawaran',
+                                'declined_by_candidate' => 'Tawaran Ditolak Kandidat',
                                 'rejected' => 'Ditolak',
                                 default => 'Menunggu Review',
                             };
@@ -218,6 +224,11 @@
                                         <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border {{ $statusStyle }}">
                                             {{ $statusText }}
                                         </span>
+                                        @if($app->status === 'declined_by_candidate' && $app->decline_reason)
+                                            <span class="block text-[10px] text-slate-500 mt-1 max-w-[190px] truncate" title="{{ $app->decline_reason }}">
+                                                Alasan: {{ $app->decline_reason }}
+                                            </span>
+                                        @endif
                                     </div>
 
                                     <div class="flex items-center gap-2">
@@ -263,7 +274,17 @@
                                                     </button>
                                                 </form>
 
-                                                <!-- Option 3: Terima Kandidat -->
+                                                <!-- Option 3: Kirim Tawaran Kerja -->
+                                                <form method="POST" action="{{ route('hrd.pelamar.updateStatus', $app) }}">
+                                                    @csrf
+                                                    <input type="hidden" name="status" value="offered">
+                                                    <button type="submit" class="w-full text-left px-3.5 py-2 text-xs font-medium text-teal-700 hover:bg-teal-50 flex items-center gap-2">
+                                                        <span>📩</span>
+                                                        <span>Kirim Tawaran Kerja</span>
+                                                    </button>
+                                                </form>
+
+                                                <!-- Option 4: Terima Kandidat -->
                                                 <form method="POST" action="{{ route('hrd.pelamar.updateStatus', $app) }}">
                                                     @csrf
                                                     <input type="hidden" name="status" value="accepted">
@@ -504,7 +525,9 @@
                             class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600">
                         <option value="pending">Menunggu Review</option>
                         <option value="interview">Wawancara</option>
+                        <option value="offered">Tawaran Dikirim</option>
                         <option value="accepted">Diterima</option>
+                        <option value="declined_by_candidate">Tawaran Ditolak Kandidat</option>
                         <option value="rejected">Ditolak</option>
                     </select>
                 </div>

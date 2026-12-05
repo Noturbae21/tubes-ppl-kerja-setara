@@ -54,6 +54,8 @@ Route::prefix('kandidat')->name('kandidat.')->group(function () {
         Route::post('/lowongan/{id}/lamar', [KandidatController::class, 'apply'])->name('lowongan.apply');
         Route::post('/lowongan/{id}/bookmark', [KandidatController::class, 'toggleBookmark'])->name('lowongan.bookmark');
         Route::post('/lamaran/{id}/batal', [KandidatController::class, 'cancelApplication'])->name('lamaran.cancel');
+        Route::post('/lamaran/{id}/accept', [KandidatController::class, 'acceptOffer'])->name('lamaran.accept');
+        Route::post('/lamaran/{id}/decline', [KandidatController::class, 'rejectOffer'])->name('lamaran.decline');
         Route::post('/lamaran/{id}/terima-tawaran', [KandidatController::class, 'acceptOffer'])->name('lamaran.acceptOffer');
         Route::post('/lamaran/{id}/tolak-tawaran', [KandidatController::class, 'rejectOffer'])->name('lamaran.rejectOffer');
     });
