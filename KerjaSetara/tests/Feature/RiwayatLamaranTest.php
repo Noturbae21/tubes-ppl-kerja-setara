@@ -62,7 +62,9 @@ class RiwayatLamaranTest extends TestCase
         // Memastikan modal dan teks aksesibilitas tersedia di HTML DOM
         // (Interview assistive_facilities dikirim via Alpine @click JSON, tidak muncul sebagai teks DOM)
         $response->assertSee('Fasilitas asistif yang disiapkan perusahaan');
-        $response->assertSee('Buka Link Meeting Zoom');
+        $response->assertSee('Buka Link Meeting');
+        $response->assertSee('Tautan meeting belum tersedia');
+        $response->assertDontSee('9876543210');
         $response->assertSee('Terima Penawaran Kerja');
         $response->assertSee('Ya, Batalkan Lamaran');
     }

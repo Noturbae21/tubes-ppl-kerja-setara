@@ -138,6 +138,16 @@ class DynamicPortalFeaturesTest extends TestCase
         ]);
 
         $kandidat = User::factory()->create(['name' => 'Siti Talenta', 'role' => 'kandidat', 'status' => 'active']);
+        $resumePath = 'resumes/siti-cv.pdf';
+        Storage::disk('public')->put($resumePath, '%PDF-1.4 Siti CV');
+        $kandidat->forceFill([
+            'resume_file' => $resumePath,
+            'application_documents' => [[
+                'type' => 'cv',
+                'name' => 'CV Siti.pdf',
+                'path' => $resumePath,
+            ]],
+        ])->save();
 
         // 1. Before any events, unread count is 0 and static '2 Baru' is gone
         $this->assertEquals(0, $hrd->unreadNotificationsCount());
@@ -148,12 +158,24 @@ class DynamicPortalFeaturesTest extends TestCase
         $kandidatPage->assertDontSee('Berkas lamaran untuk UI/UX Designer di PT Tokopedia telah berhasil diajukan.');
         $kandidatPage->assertSee('Belum ada notifikasi baru untuk Anda.');
 
+        $jobDetail = $this->actingAs($kandidat)->get(route('lowongan.show', $vacancy->id));
+        $jobDetail->assertOk();
+        $jobDetail->assertSee('CV Siti.pdf');
+        $jobDetail->assertDontSee('CV Utama - Siti Talenta');
+
         // 2. Candidate applies -> creates 1 unread notification for HRD
         $applyRes = $this->actingAs($kandidat)->post(route('kandidat.lowongan.apply', $vacancy->id), [
-            'resume_name' => 'CV_Siti.pdf',
+            'resume_document_path' => $resumePath,
             'consent_agreement' => '1',
         ]);
         $applyRes->assertRedirect();
+
+        $application = JobApplication::where('user_id', $kandidat->id)->where('job_vacancy_id', $vacancy->id)->firstOrFail();
+        $this->assertSame('CV Siti.pdf', $application->resume_name);
+        $this->assertSame($resumePath, $application->resume_document_path);
+
+        $hrdModal = $this->actingAs($hrd)->getJson(route('hrd.pelamar.show', $application));
+        $hrdModal->assertOk()->assertJsonPath('resume_url', asset('storage/'.$resumePath));
 
         $this->assertEquals(1, $hrd->unreadNotificationsCount());
         $hrdNotif = Notification::where('user_id', $hrd->id)->first();
@@ -175,7 +197,11 @@ class DynamicPortalFeaturesTest extends TestCase
         // 4. HRD updates applicant status -> creates 1 unread notification for Candidate
         $application = JobApplication::where('user_id', $kandidat->id)->first();
         $statusRes = $this->actingAs($hrd)->post(route('hrd.pelamar.updateStatus', $application), [
+            'application_id' => $application->id,
             'status' => 'interview',
+            'interview_at' => now('Asia/Jakarta')->addDays(2)->format('Y-m-d\TH:i'),
+            'interview_method' => 'Zoom Meeting',
+            'interview_link' => 'https://zoom.us/j/example-meeting',
         ]);
         $statusRes->assertRedirect();
 
@@ -195,6 +221,49 @@ class DynamicPortalFeaturesTest extends TestCase
             ->assertOk()
             ->assertJson(['success' => true, 'unread_count' => 0]);
         $this->assertEquals(0, $kandidat->unreadNotificationsCount());
+    }
+
+    public function test_candidate_cannot_apply_with_a_document_outside_their_profile(): void
+    {
+        $hrd = User::factory()->create(['role' => 'hrd', 'status' => 'active']);
+        $company = CompanyProfile::create([
+            'user_id' => $hrd->id,
+            'company_name' => 'PT Inklusi Jaya',
+            'industry' => 'IT',
+            'location' => 'Jakarta',
+            'description' => 'Inklusif',
+        ]);
+        $vacancy = JobVacancy::create([
+            'company_id' => $company->id,
+            'title' => 'Product Designer',
+            'description' => 'Desain produk aksesibel',
+            'location' => 'Jakarta',
+            'job_type' => 'hybrid',
+            'category' => 'digital',
+            'is_active' => true,
+        ]);
+        $candidate = User::factory()->create(['role' => 'kandidat', 'status' => 'active']);
+        $ownedResumePath = 'resumes/owned-cv.pdf';
+        Storage::disk('public')->put($ownedResumePath, '%PDF-1.4 owned CV');
+        $candidate->forceFill([
+            'resume_file' => $ownedResumePath,
+            'application_documents' => [[
+                'type' => 'cv',
+                'name' => 'Owned CV.pdf',
+                'path' => $ownedResumePath,
+            ]],
+        ])->save();
+
+        $response = $this->actingAs($candidate)->post(route('kandidat.lowongan.apply', $vacancy->id), [
+            'resume_document_path' => 'resumes/another-candidate.pdf',
+            'consent_agreement' => '1',
+        ]);
+
+        $response->assertSessionHasErrors('resume_document_path');
+        $this->assertDatabaseMissing('job_applications', [
+            'user_id' => $candidate->id,
+            'job_vacancy_id' => $vacancy->id,
+        ]);
     }
 
     public function test_transparent_weighted_matching_engine_60_accessibility_40_skills(): void

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\JobVacancy;
 use App\Models\User;
 use App\Models\UserAccessibilityPreference;
+use App\Services\CandidateDocumentService;
 use App\Services\MatchingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,8 +16,12 @@ class JobController extends Controller
     /**
      * Display the specified job vacancy with dynamic transparent matching.
      */
-    public function show(int|string $id, Request $request, MatchingService $matchingService): View
-    {
+    public function show(
+        int|string $id,
+        Request $request,
+        MatchingService $matchingService,
+        CandidateDocumentService $documentService
+    ): View {
         $vacancy = JobVacancy::with(['company', 'facilities'])->findOrFail($id);
 
         /** @var User|null $user */
@@ -68,11 +73,9 @@ class JobController extends Controller
             ->take(3)
             ->get();
 
-        $candidateResumes = [
-            'CV Utama - '.($user?->name ?? 'Talenta Inklusif').' (Terbaru 2026).pdf',
-            'Portofolio Teknis & Riwayat Proyek - '.($user?->name ?? 'Kandidat').'.pdf',
-            'Ringkasan Profil Akomodasi Aksesibilitas.pdf',
-        ];
+        $candidateDocuments = $user ? $documentService->documentsFor($user) : [];
+        $selectedDocumentPath = collect($candidateDocuments)->firstWhere('type', 'cv')['path']
+            ?? ($candidateDocuments[0]['path'] ?? '');
 
         return view('kandidat.show', compact(
             'vacancy',
@@ -93,7 +96,8 @@ class JobController extends Controller
             'isSaved',
             'existingApplication',
             'relatedVacancies',
-            'candidateResumes'
+            'candidateDocuments',
+            'selectedDocumentPath'
         ));
     }
 }

@@ -3,9 +3,59 @@
 @section('title', 'Kelola Pelamar Kerja')
 
 @section('content')
+@php
+    $previousApplication = $applications->getCollection()->firstWhere('id', old('application_id'));
+@endphp
 <div class="py-6 space-y-6" x-data="{
     // Modal Evaluasi State
     modalOpen: false,
+    decisionOpen: @js($errors->any() && old('_form') === 'status'),
+    decisionStatus: @js(old('status', 'pending')),
+    decisionApplicationId: @js(old('application_id', '')),
+    decisionCandidateName: @js($previousApplication?->user?->name ?? 'Kandidat'),
+    decisionForm: {
+        interview_at: @js(old('interview_at', '')),
+        interview_method: @js(old('interview_method', 'Zoom Meeting')),
+        interview_link: @js(old('interview_link', '')),
+        interview_assistive_facilities: @js(old('interview_assistive_facilities', '')),
+        offer_salary: @js(old('offer_salary', '')),
+        offer_benefits: @js(old('offer_benefits', '')),
+        offer_start_date: @js(old('offer_start_date', '')),
+        offer_facilities: @js(old('offer_facilities', '')),
+        offer_notes: @js(old('offer_notes', '')),
+        rejection_feedback: @js(old('rejection_feedback', '')),
+        rejection_recommendation: @js(old('rejection_recommendation', ''))
+    },
+    openDecision(id, status, candidateName, details = {}) {
+        this.decisionApplicationId = id;
+        this.decisionStatus = status;
+        this.decisionCandidateName = candidateName;
+        this.decisionForm = {
+            interview_at: '',
+            interview_method: 'Zoom Meeting',
+            interview_link: '',
+            interview_assistive_facilities: '',
+            offer_salary: '',
+            offer_benefits: '',
+            offer_start_date: '',
+            offer_facilities: '',
+            offer_notes: '',
+            rejection_feedback: '',
+            rejection_recommendation: '',
+            ...details
+        };
+        this.decisionOpen = true;
+    },
+    decisionHeading() {
+        return {
+            pending: 'Kembalikan ke antrean review',
+            reviewed: 'Lolos review administrasi',
+            interview: 'Atur jadwal wawancara',
+            offered: 'Kirim penawaran kerja',
+            accepted: 'Konfirmasi penerimaan kandidat',
+            rejected: 'Sampaikan keputusan penolakan'
+        }[this.decisionStatus] || 'Perbarui status lamaran';
+    },
     evalData: {
         id: '',
         name: '',
@@ -102,7 +152,7 @@
                         <option value="pending" {{ $status === 'pending' ? 'selected' : '' }}>Menunggu Review</option>
                         <option value="interview" {{ $status === 'interview' ? 'selected' : '' }}>Wawancara</option>
                         <option value="offered" {{ $status === 'offered' ? 'selected' : '' }}>Tawaran Dikirim</option>
-                        <option value="accepted" {{ $status === 'accepted' ? 'selected' : '' }}>Kandidat Menerima Tawaran</option>
+                        <option value="accepted" {{ $status === 'accepted' ? 'selected' : '' }}>Diterima</option>
                         <option value="declined_by_candidate" {{ $status === 'declined_by_candidate' ? 'selected' : '' }}>Tawaran Ditolak Kandidat</option>
                         <option value="rejected" {{ $status === 'rejected' ? 'selected' : '' }}>Ditolak</option>
                     </select>
@@ -153,14 +203,16 @@
                                 'accepted' => 'bg-emerald-100 text-emerald-800 border-emerald-300',
                                 'declined_by_candidate' => 'bg-slate-100 text-slate-700 border-slate-300',
                                 'rejected' => 'bg-rose-50 text-rose-700 border-rose-200',
+                                'reviewed' => 'bg-indigo-50 text-indigo-700 border-indigo-200',
                                 default => 'bg-amber-50 text-amber-700 border-amber-200',
                             };
                             $statusText = match($app->status) {
                                 'interview' => 'Wawancara',
                                 'offered' => 'Tawaran Dikirim',
-                                'accepted' => 'Kandidat Menerima Tawaran',
+                                'accepted' => $app->offer_status === 'accepted' ? 'Kandidat Menerima Tawaran' : 'Diterima HR',
                                 'declined_by_candidate' => 'Tawaran Ditolak Kandidat',
                                 'rejected' => 'Ditolak',
+                                'reviewed' => 'Lolos Review Administrasi',
                                 default => 'Menunggu Review',
                             };
                         @endphp
@@ -254,55 +306,38 @@
                                             <div x-show="actionOpen"
                                                  x-cloak
                                                  class="absolute right-0 mt-1 w-48 bg-white rounded-2xl shadow-xl border border-slate-100 py-1.5 z-40">
-                                                <!-- Option 1: Menunggu Review -->
-                                                <form method="POST" action="{{ route('hrd.pelamar.updateStatus', $app) }}">
-                                                    @csrf
-                                                    <input type="hidden" name="status" value="pending">
-                                                    <button type="submit" class="w-full text-left px-3.5 py-2 text-xs font-medium text-amber-700 hover:bg-amber-50 flex items-center gap-2">
-                                                        <span>🕒</span>
-                                                        <span>Menunggu Review</span>
-                                                    </button>
-                                                </form>
-
-                                                <!-- Option 2: Jadwalkan Wawancara -->
-                                                <form method="POST" action="{{ route('hrd.pelamar.updateStatus', $app) }}">
-                                                    @csrf
-                                                    <input type="hidden" name="status" value="interview">
-                                                    <button type="submit" class="w-full text-left px-3.5 py-2 text-xs font-medium text-blue-700 hover:bg-blue-50 flex items-center gap-2">
-                                                        <span>📅</span>
-                                                        <span>Jadwalkan Wawancara</span>
-                                                    </button>
-                                                </form>
-
-                                                <!-- Option 3: Kirim Tawaran Kerja -->
-                                                <form method="POST" action="{{ route('hrd.pelamar.updateStatus', $app) }}">
-                                                    @csrf
-                                                    <input type="hidden" name="status" value="offered">
-                                                    <button type="submit" class="w-full text-left px-3.5 py-2 text-xs font-medium text-teal-700 hover:bg-teal-50 flex items-center gap-2">
-                                                        <span>📩</span>
-                                                        <span>Kirim Tawaran Kerja</span>
-                                                    </button>
-                                                </form>
-
-                                                <!-- Option 4: Terima Kandidat -->
-                                                <form method="POST" action="{{ route('hrd.pelamar.updateStatus', $app) }}">
-                                                    @csrf
-                                                    <input type="hidden" name="status" value="accepted">
-                                                    <button type="submit" class="w-full text-left px-3.5 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-50 flex items-center gap-2">
-                                                        <span>✓</span>
-                                                        <span>Terima Kandidat (Diterima)</span>
-                                                    </button>
-                                                </form>
-
-                                                <!-- Option 4: Tolak Kandidat -->
-                                                <form method="POST" action="{{ route('hrd.pelamar.updateStatus', $app) }}">
-                                                    @csrf
-                                                    <input type="hidden" name="status" value="rejected">
-                                                    <button type="submit" class="w-full text-left px-3.5 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50 flex items-center gap-2">
-                                                        <span>ⓧ</span>
-                                                        <span>Tolak Kandidat (Ditolak)</span>
-                                                    </button>
-                                                </form>
+                                                <button type="button" @click="actionOpen = false; openDecision({{ $app->id }}, 'pending', @js($candidateName))" class="w-full text-left px-3.5 py-2 text-xs font-medium text-amber-700 hover:bg-amber-50 flex items-center gap-2">
+                                                    <span>🕒</span><span>Menunggu Review</span>
+                                                </button>
+                                                <button type="button" @click="actionOpen = false; openDecision({{ $app->id }}, 'reviewed', @js($candidateName))" class="w-full text-left px-3.5 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-50 flex items-center gap-2">
+                                                    <span>✓</span><span>Lolos Review Administrasi</span>
+                                                </button>
+                                                <button type="button" @click="actionOpen = false; openDecision({{ $app->id }}, 'interview', @js($candidateName), {
+                                                    interview_at: @js($app->interview_at?->copy()->setTimezone('Asia/Jakarta')->format('Y-m-d\TH:i') ?? ''),
+                                                    interview_method: @js($app->interview_method ?? 'Zoom Meeting'),
+                                                    interview_link: @js($app->interview_link ?? ''),
+                                                    interview_assistive_facilities: @js($app->interview_assistive_facilities ?? '')
+                                                })" class="w-full text-left px-3.5 py-2 text-xs font-medium text-blue-700 hover:bg-blue-50 flex items-center gap-2">
+                                                    <span>📅</span><span>Jadwalkan Wawancara</span>
+                                                </button>
+                                                <button type="button" @click="actionOpen = false; openDecision({{ $app->id }}, 'offered', @js($candidateName), {
+                                                    offer_salary: @js($app->offer_salary ?? ''),
+                                                    offer_benefits: @js($app->offer_benefits ?? ''),
+                                                    offer_start_date: @js($app->offer_start_date?->format('Y-m-d') ?? ''),
+                                                    offer_facilities: @js($app->offer_facilities ?? ''),
+                                                    offer_notes: @js($app->offer_notes ?? '')
+                                                })" class="w-full text-left px-3.5 py-2 text-xs font-medium text-teal-700 hover:bg-teal-50 flex items-center gap-2">
+                                                    <span>📩</span><span>Kirim Tawaran Kerja</span>
+                                                </button>
+                                                <button type="button" @click="actionOpen = false; openDecision({{ $app->id }}, 'accepted', @js($candidateName))" class="w-full text-left px-3.5 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-50 flex items-center gap-2">
+                                                    <span>✓</span><span>Terima Kandidat</span>
+                                                </button>
+                                                <button type="button" @click="actionOpen = false; openDecision({{ $app->id }}, 'rejected', @js($candidateName), {
+                                                    rejection_feedback: @js($app->rejection_feedback ?? ''),
+                                                    rejection_recommendation: @js($app->rejection_recommendation ?? '')
+                                                })" class="w-full text-left px-3.5 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50 flex items-center gap-2">
+                                                    <span>ⓧ</span><span>Tolak Kandidat</span>
+                                                </button>
                                             </div>
                                         </div>
                                     </div>
@@ -337,6 +372,134 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
         </svg>
         <span>Skor MatchingEngine dihitung otomatis dari kecocokan fasilitas aksesibilitas (bobot 60%) dan keahlian/skill kandidat (bobot 40%).</span>
+    </div>
+
+    <div x-show="decisionOpen"
+         x-cloak
+         class="fixed inset-0 z-[60] overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
+         @keydown.escape.window="decisionOpen = false">
+        <div class="fixed inset-0" @click="decisionOpen = false"></div>
+        <section class="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white rounded-3xl shadow-2xl p-6 sm:p-8"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="decision-modal-title"
+                 @click.stop>
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <h3 id="decision-modal-title" class="text-xl font-black text-slate-900" x-text="decisionHeading()"></h3>
+                    <p class="mt-1 text-sm text-slate-500">
+                        Kandidat: <span class="font-semibold text-slate-700" x-text="decisionCandidateName"></span>
+                    </p>
+                </div>
+                <button type="button" @click="decisionOpen = false" class="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50" aria-label="Tutup formulir">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            @if($errors->any())
+                <div class="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800" role="alert">
+                    <p class="font-bold">Periksa kembali data yang dimasukkan:</p>
+                    <ul class="mt-2 list-disc space-y-1 pl-5">
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            <form method="POST"
+                  :action="'{{ url('hrd/pelamar') }}/' + decisionApplicationId + '/status'"
+                  class="mt-6 space-y-5">
+                @csrf
+                <input type="hidden" name="_form" value="status">
+                <input type="hidden" name="application_id" x-model="decisionApplicationId">
+                <input type="hidden" name="status" x-model="decisionStatus">
+
+                <div x-show="decisionStatus === 'interview'" class="space-y-4">
+                    <p class="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-900">
+                        Isi waktu dan tautan meeting yang benar. Informasi ini akan dikirim ke kandidat dan tampil di riwayat lamarannya.
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <label class="block text-sm font-semibold text-slate-700">
+                            Tanggal & waktu wawancara (WIB)
+                            <input type="datetime-local" name="interview_at" x-model="decisionForm.interview_at" required :disabled="decisionStatus !== 'interview'" class="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100">
+                        </label>
+                        <label class="block text-sm font-semibold text-slate-700">
+                            Platform / metode online
+                            <input type="text" name="interview_method" x-model="decisionForm.interview_method" required :disabled="decisionStatus !== 'interview'" maxlength="255" placeholder="Contoh: Zoom Meeting" class="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100">
+                        </label>
+                    </div>
+                    <label class="block text-sm font-semibold text-slate-700">
+                        Tautan meeting
+                        <input type="url" name="interview_link" x-model="decisionForm.interview_link" required :disabled="decisionStatus !== 'interview'" maxlength="255" placeholder="https://zoom.us/j/..." class="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100">
+                    </label>
+                    <label class="block text-sm font-semibold text-slate-700">
+                        Fasilitas asistif / akomodasi yang disiapkan
+                        <textarea name="interview_assistive_facilities" x-model="decisionForm.interview_assistive_facilities" :disabled="decisionStatus !== 'interview'" maxlength="2000" rows="2" placeholder="Contoh: subtitle otomatis atau penerjemah BISINDO" class="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"></textarea>
+                    </label>
+                </div>
+
+                <div x-show="decisionStatus === 'offered'" class="space-y-4">
+                    <p class="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+                        Lengkapi isi penawaran sebelum mengirimkannya. Kandidat dapat melihat detail dan merespons tawaran ini dari akunnya.
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <label class="block text-sm font-semibold text-slate-700">
+                            Gaji / kompensasi
+                            <input type="text" name="offer_salary" x-model="decisionForm.offer_salary" required :disabled="decisionStatus !== 'offered'" maxlength="255" placeholder="Contoh: Rp 8.000.000 bruto / bulan" class="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100">
+                        </label>
+                        <label class="block text-sm font-semibold text-slate-700">
+                            Tanggal mulai kerja
+                            <input type="date" name="offer_start_date" x-model="decisionForm.offer_start_date" required :disabled="decisionStatus !== 'offered'" class="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100">
+                        </label>
+                    </div>
+                    <label class="block text-sm font-semibold text-slate-700">
+                        Tunjangan / benefit
+                        <textarea name="offer_benefits" x-model="decisionForm.offer_benefits" :disabled="decisionStatus !== 'offered'" maxlength="3000" rows="2" class="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"></textarea>
+                    </label>
+                    <label class="block text-sm font-semibold text-slate-700">
+                        Fasilitas dan akomodasi kerja
+                        <textarea name="offer_facilities" x-model="decisionForm.offer_facilities" :disabled="decisionStatus !== 'offered'" maxlength="3000" rows="2" class="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"></textarea>
+                    </label>
+                    <label class="block text-sm font-semibold text-slate-700">
+                        Catatan tambahan
+                        <textarea name="offer_notes" x-model="decisionForm.offer_notes" :disabled="decisionStatus !== 'offered'" maxlength="3000" rows="2" class="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"></textarea>
+                    </label>
+                </div>
+
+                <div x-show="decisionStatus === 'rejected'" class="space-y-4">
+                    <p class="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-900">
+                        Sampaikan keputusan secara jelas dan profesional. Catatan ini akan terlihat oleh kandidat.
+                    </p>
+                    <label class="block text-sm font-semibold text-slate-700">
+                        Alasan / umpan balik penolakan
+                        <textarea name="rejection_feedback" x-model="decisionForm.rejection_feedback" required :disabled="decisionStatus !== 'rejected'" maxlength="3000" rows="4" placeholder="Jelaskan keputusan dengan sopan dan spesifik." class="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-100"></textarea>
+                    </label>
+                    <label class="block text-sm font-semibold text-slate-700">
+                        Saran pengembangan (opsional)
+                        <textarea name="rejection_recommendation" x-model="decisionForm.rejection_recommendation" :disabled="decisionStatus !== 'rejected'" maxlength="3000" rows="3" class="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-100"></textarea>
+                    </label>
+                </div>
+
+                <div x-show="decisionStatus === 'accepted'" class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+                    Kandidat akan ditandai diterima dan menerima notifikasi hasil seleksi. Pastikan keputusan ini sudah dikonfirmasi.
+                </div>
+                <div x-show="decisionStatus === 'pending' || decisionStatus === 'reviewed'" class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+                    Status kandidat akan diperbarui dan notifikasi perubahan akan dikirim kepada kandidat.
+                </div>
+
+                <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 border-t border-slate-100 pt-5">
+                    <button type="button" @click="decisionOpen = false" class="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                        Batal
+                    </button>
+                    <button type="submit" class="rounded-xl bg-[#193a7c] px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-900">
+                        <span x-text="decisionStatus === 'interview' ? 'Simpan & Kirim Jadwal' : (decisionStatus === 'offered' ? 'Kirim Penawaran' : (decisionStatus === 'rejected' ? 'Kirim Keputusan' : 'Konfirmasi & Simpan'))"></span>
+                    </button>
+                </div>
+            </form>
+        </section>
     </div>
 
     <!-- ══════════════════════════════════════════════════════════════════════════
@@ -515,35 +678,21 @@
                 </div>
             </div>
 
-            <!-- Footer Status Selector & Submit -->
-            <form :action="'{{ url('hrd/pelamar') }}/' + evalData.id + '/status'" method="POST" class="mt-6 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
-                @csrf
-                <div class="flex items-center gap-3 w-full sm:w-auto">
-                    <span class="text-xs font-bold text-slate-700 whitespace-nowrap">Status rekrutmen</span>
-                    <select name="status"
-                            x-model="evalData.status"
-                            class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600">
-                        <option value="pending">Menunggu Review</option>
-                        <option value="interview">Wawancara</option>
-                        <option value="offered">Tawaran Dikirim</option>
-                        <option value="accepted">Diterima</option>
-                        <option value="declined_by_candidate">Tawaran Ditolak Kandidat</option>
-                        <option value="rejected">Ditolak</option>
-                    </select>
-                </div>
-
+            <div class="mt-6 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <p class="text-xs text-slate-500">Pilih tindakan untuk melanjutkan proses kandidat.</p>
                 <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
                     <button type="button"
                             @click="modalOpen = false"
                             class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50">
                         Tutup
                     </button>
-                    <button type="submit"
+                    <button type="button"
+                            @click="modalOpen = false; openDecision(evalData.id, 'reviewed', evalData.name)"
                             class="px-5 py-2 bg-[#193a7c] hover:bg-[#132e63] text-white rounded-xl text-xs font-bold shadow-sm">
-                        Simpan & Perbarui Status
+                        Tandai Lolos Review
                     </button>
                 </div>
-            </form>
+            </div>
         </div>
     </div>
 

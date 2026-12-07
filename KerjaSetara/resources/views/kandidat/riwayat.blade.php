@@ -181,9 +181,13 @@
                                 <span class="inline-flex items-center px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#fef3c7] text-[#92400e]">
                                     Tahap Wawancara
                                 </span>
-                            @elseif(in_array($app->status, ['pending', 'reviewed', 'shortlisted']))
+                            @elseif(in_array($app->status, ['pending', 'shortlisted']))
                                 <span class="inline-flex items-center px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#fef9c3] text-[#854d0e] border border-amber-200/60">
                                     Menunggu Review HR
+                                </span>
+                            @elseif($app->status === 'reviewed')
+                                <span class="inline-flex items-center px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                                    Lolos Review Administrasi
                                 </span>
                             @elseif($app->status === 'offered')
                                 <span class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#ecfdf5] text-[#065f46] border border-emerald-200/60">
@@ -192,7 +196,7 @@
                                 </span>
                             @elseif($app->status === 'accepted')
                                 <span class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white shadow-2xs">
-                                    <span>Tawaran Disetujui</span>
+                                    <span>{{ $app->offer_status === 'accepted' ? 'Tawaran Disetujui' : 'Diterima Perusahaan' }}</span>
                                     <span aria-hidden="true">🎉</span>
                                 </span>
                             @elseif($app->status === 'declined_by_candidate')
@@ -224,9 +228,9 @@
                                             'title' => $job->title ?? 'UI/UX Designer',
                                             'company' => $company->company_name ?? 'PT Teknologi Inovatif',
                                             'interview_date' => $app->formatted_interview_date,
-                                            'interview_method' => $app->interview_method ?? 'Online via Zoom Meeting (Tautan otomatis aktif 10 menit sebelum jadwal)',
-                                            'interview_link' => $app->interview_link ?? 'https://zoom.us/j/9876543210',
-                                            'assistive_facilities' => $app->interview_assistive_facilities ?? 'Auto-Caption / Subtitle aktif & Penerjemah Isyarat (BISINDO).'
+                                            'interview_method' => $app->interview_method ?? 'Metode belum diinformasikan.',
+                                            'interview_link' => $app->interview_link,
+                                            'assistive_facilities' => $app->interview_assistive_facilities ?? 'Belum ada fasilitas asistif yang dicatat.'
                                         ]) }})"
                                         class="w-full sm:w-auto bg-[#193a7c] hover:bg-blue-800 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none text-center">
                                     Lihat Detail Jadwal
@@ -254,10 +258,11 @@
                                             'job_type' => ucfirst($job->job_type ?? 'Full-Time'),
                                             'location' => $job->location ?? 'Jakarta',
                                             'company' => $company->company_name ?? 'PT Solusi Bersama',
-                                            'salary' => $app->offer_salary ?? 'Rp6.500.000 bruto / bulan',
-                                            'benefits' => $app->offer_benefits ?? 'BPJS Kesehatan dan Ketenagakerjaan, serta tunjangan internet Rp250.000 / bulan.',
+                                            'salary' => $app->offer_salary ?? 'Belum dicantumkan.',
+                                            'benefits' => $app->offer_benefits ?? 'Belum dicantumkan.',
                                             'start_date' => $app->formatted_offer_start_date,
-                                            'facilities' => $app->offer_facilities ?? 'Akses kursi roda, lift dan toilet aksesibel; auto-caption pada rapat daring, komunikasi kerja berbasis teks, serta pendamping onboarding sesuai kebutuhan.',
+                                            'facilities' => $app->offer_facilities ?? 'Belum dicantumkan.',
+                                            'notes' => $app->offer_notes,
                                             'offer_status' => $app->offer_status ?? 'offered'
                                         ]) }})"
                                         class="w-full sm:w-auto bg-[#059669] hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none text-center cursor-pointer">
@@ -265,9 +270,10 @@
                                 </button>
 
                             @elseif($app->status === 'accepted')
-                                <!-- Tombol: Lihat Surat Keputusan (SK) -->
-                                <button type="button"
-                                        @click="openModal('sk', {{ json_encode([
+                                @if($app->offer_status === 'accepted')
+                                    <!-- Tombol: Lihat Surat Keputusan (SK) -->
+                                    <button type="button"
+                                            @click="openModal('sk', {{ json_encode([
                                             'id' => $app->id,
                                             'sk_number' => $app->sk_number,
                                             'candidate_name' => $user->full_name ?? $user->name,
@@ -275,15 +281,19 @@
                                             'job_type' => ucfirst($job->job_type ?? 'Full-Time'),
                                             'location' => $job->location ?? 'Jakarta',
                                             'company' => $company->company_name ?? 'PT Solusi Bersama',
-                                            'salary' => $app->offer_salary ?? 'Rp6.500.000 bruto / bulan',
-                                            'benefits' => $app->offer_benefits ?? 'BPJS Kesehatan dan Ketenagakerjaan, serta tunjangan internet Rp250.000 / bulan.',
+                                            'salary' => $app->offer_salary ?? 'Belum dicantumkan.',
+                                            'benefits' => $app->offer_benefits ?? 'Belum dicantumkan.',
                                             'start_date' => $app->formatted_offer_start_date,
-                                            'facilities' => $app->offer_facilities ?? 'Akses kursi roda, lift dan toilet aksesibel; auto-caption pada rapat daring, komunikasi kerja berbasis teks, serta pendamping onboarding sesuai kebutuhan.',
+                                            'facilities' => $app->offer_facilities ?? 'Belum dicantumkan.',
+                                            'notes' => $app->offer_notes,
                                             'responded_at' => ($app->responded_at ?? $app->updated_at ?? now())->format('d M Y, H:i') . ' WIB'
-                                        ]) }})"
-                                        class="w-full sm:w-auto bg-[#059669] hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none text-center cursor-pointer">
-                                    Lihat Surat Keputusan (SK)
-                                </button>
+                                            ]) }})"
+                                            class="w-full sm:w-auto bg-[#059669] hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none text-center cursor-pointer">
+                                        Lihat Surat Keputusan (SK)
+                                    </button>
+                                @else
+                                    <span class="text-xs font-semibold text-emerald-700">Hasil seleksi dari perusahaan</span>
+                                @endif
 
                             @elseif($app->status === 'declined_by_candidate')
                                 <!-- Tombol: Lihat Ringkasan (Read-Only) -->
@@ -294,8 +304,8 @@
                                             'job_type' => ucfirst($job->job_type ?? 'Full-Time'),
                                             'location' => $job->location ?? 'Jakarta',
                                             'company' => $company->company_name ?? 'PT Solusi Bersama',
-                                            'salary' => $app->offer_salary ?? 'Rp6.500.000 bruto / bulan',
-                                            'benefits' => $app->offer_benefits ?? 'BPJS Kesehatan dan Ketenagakerjaan, serta tunjangan internet Rp250.000 / bulan.',
+                                            'salary' => $app->offer_salary ?? 'Belum dicantumkan.',
+                                            'benefits' => $app->offer_benefits ?? 'Belum dicantumkan.',
                                             'start_date' => $app->formatted_offer_start_date,
                                             'decline_reason' => $app->decline_reason ?? 'Menolak penawaran kerja.',
                                             'responded_at' => ($app->responded_at ?? $app->updated_at ?? now())->format('d M Y, H:i') . ' WIB'
@@ -312,8 +322,8 @@
                                             'title' => $job->title ?? 'Data Analyst',
                                             'company' => $company->company_name ?? 'Arunika Finance',
                                             'date' => $app->formatted_rejection_date,
-                                            'feedback' => $app->rejection_feedback ?? 'Terima kasih atas dedikasi dan waktu Anda dalam mengikuti proses seleksi di Arunika Finance. Tim kami sangat mengapresiasi keahlian analisis data dan portofolio dashboard yang Anda sertakan. Namun, saat ini kami memilih kandidat dengan pengalaman mendalam dalam pemodelan prediktif lanjutan (Time Series Forecasting). Portofolio Anda sangat berpotensi, dan profil Anda telah kami simpan di Talent Pool Inklusif kami untuk lowongan spesialis data berikutnya yang relevan.',
-                                            'recommendation' => $app->rejection_recommendation ?? 'Saran pengembangan: Perbanyak studi kasus implementasi Time Series lanjutan, automated pipeline ETL data, dan machine learning terapan.'
+                                            'feedback' => $app->rejection_feedback ?? 'Perusahaan belum memberikan catatan tambahan.',
+                                            'recommendation' => $app->rejection_recommendation ?? 'Tidak ada saran pengembangan tambahan.'
                                         ]) }})"
                                         class="w-full sm:w-auto border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none text-center">
                                     Lihat Catatan
@@ -488,7 +498,8 @@
                             class="px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-slate-300 focus-visible:outline-none transition-colors">
                         Tutup
                     </button>
-                    <a :href="selectedApp?.interview_link || '#'"
+                    <a x-show="selectedApp?.interview_link"
+                       :href="selectedApp?.interview_link"
                        target="_blank"
                        rel="noopener noreferrer"
                        class="px-5 py-2.5 rounded-xl bg-[#193a7c] text-white text-sm font-semibold hover:bg-blue-800 shadow-xs focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none transition-colors inline-flex items-center gap-2">
@@ -497,6 +508,9 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
                         </svg>
                     </a>
+                    <span x-show="!selectedApp?.interview_link" class="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-500 text-sm font-semibold" aria-live="polite">
+                        Tautan meeting belum tersedia
+                    </span>
                 </div>
 
             </div>
@@ -596,6 +610,10 @@
                         <span class="text-xs font-bold text-emerald-950 block">Fasilitas ramah disabilitas terkonfirmasi</span>
                         <p class="text-xs text-emerald-900 mt-1 leading-relaxed" x-text="selectedApp?.facilities"></p>
                     </div>
+                </div>
+                <div x-show="selectedApp?.notes" class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <span class="text-xs font-bold text-slate-800 block">Catatan tambahan perusahaan</span>
+                    <p class="text-xs text-slate-700 mt-1 leading-relaxed" x-text="selectedApp?.notes"></p>
                 </div>
 
                 <!-- Step 1: Footer Tombol Utama -->
@@ -770,6 +788,10 @@
                     <div class="bg-emerald-50/80 rounded-2xl p-4 border border-emerald-200">
                         <span class="text-xs font-bold text-emerald-950 block">Fasilitas Ramah Disabilitas yang Dikonfirmasi</span>
                         <p class="text-xs text-emerald-900 mt-1 leading-relaxed" x-text="selectedApp?.facilities"></p>
+                    </div>
+                    <div x-show="selectedApp?.notes" class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                        <span class="text-xs font-bold text-slate-800 block">Catatan tambahan perusahaan</span>
+                        <p class="text-xs text-slate-700 mt-1 leading-relaxed" x-text="selectedApp?.notes"></p>
                     </div>
 
                     <div class="flex items-center justify-between text-xs text-slate-500 pt-2">

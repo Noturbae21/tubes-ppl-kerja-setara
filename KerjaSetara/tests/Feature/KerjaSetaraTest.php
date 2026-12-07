@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class KerjaSetaraTest extends TestCase
@@ -86,6 +88,63 @@ class KerjaSetaraTest extends TestCase
         $this->assertDatabaseHas('user_accessibility_preferences', [
             'category' => 'fisik',
         ]);
+    }
+
+    public function test_candidate_can_register_with_up_to_three_cv_and_portfolio_documents(): void
+    {
+        Storage::fake('public');
+
+        $response = $this->post('/register', [
+            'name' => 'Dina Dokumen',
+            'email' => 'dina.dokumen@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'role' => 'kandidat',
+            'documents' => [
+                [
+                    'type' => 'cv',
+                    'file' => UploadedFile::fake()->createWithContent('CV Dina.pdf', '%PDF-1.4 CV'),
+                ],
+                [
+                    'type' => 'portfolio',
+                    'file' => UploadedFile::fake()->createWithContent('Portofolio Dina.pdf', '%PDF-1.4 portfolio'),
+                ],
+            ],
+        ]);
+
+        $response->assertRedirect(route('kandidat.home'));
+        $user = User::where('email', 'dina.dokumen@example.com')->firstOrFail();
+        $this->assertCount(2, $user->application_documents);
+        $this->assertSame('cv', $user->application_documents[0]['type']);
+        $this->assertSame($user->application_documents[0]['path'], $user->resume_file);
+        Storage::disk('public')->assertExists($user->application_documents[0]['path']);
+        Storage::disk('public')->assertExists($user->application_documents[1]['path']);
+    }
+
+    public function test_candidate_registration_rejects_more_than_three_documents(): void
+    {
+        Storage::fake('public');
+        $documents = [];
+
+        for ($index = 0; $index < 4; $index++) {
+            $documents[] = [
+                'type' => 'cv',
+                'file' => UploadedFile::fake()->createWithContent("CV {$index}.pdf", '%PDF-1.4'),
+            ];
+        }
+
+        $response = $this->post('/register', [
+            'name' => 'Dina Batas',
+            'email' => 'dina.batas@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'role' => 'kandidat',
+            'documents' => $documents,
+        ]);
+
+        $response->assertSessionHasErrors('documents');
+        $this->assertDatabaseMissing('users', ['email' => 'dina.batas@example.com']);
+        $this->assertSame([], Storage::disk('public')->allFiles());
     }
 
     public function test_authenticated_user_can_access_dashboard(): void

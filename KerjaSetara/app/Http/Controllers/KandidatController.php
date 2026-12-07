@@ -10,6 +10,7 @@ use App\Models\Notification;
 use App\Models\SavedJob;
 use App\Models\User;
 use App\Models\UserAccessibilityPreference;
+use App\Services\CandidateDocumentService;
 use App\Services\MatchingService;
 use Database\Seeders\JobApplicationSeeder;
 use Illuminate\Http\Request;
@@ -17,10 +18,11 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
-use RuntimeException;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class KandidatController extends Controller
@@ -207,15 +209,19 @@ class KandidatController extends Controller
     /**
      * Display Job Vacancy Detail (/kandidat/lowongan/{id})
      */
-    public function show($id, Request $request)
-    {
-        return app(JobController::class)->show($id, $request);
+    public function show(
+        $id,
+        Request $request,
+        MatchingService $matchingService,
+        CandidateDocumentService $documentService
+    ) {
+        return app(JobController::class)->show($id, $request, $matchingService, $documentService);
     }
 
     /**
      * Handle Job Application Submission (POST /kandidat/lowongan/{id}/lamar)
      */
-    public function apply(Request $request, $id)
+    public function apply(Request $request, $id, CandidateDocumentService $documentService)
     {
         $vacancy = JobVacancy::with('company.user')->findOrFail($id);
 
@@ -232,26 +238,41 @@ class KandidatController extends Controller
                 ->with('error', 'Anda telah mengirimkan lamaran untuk lowongan ini sebelumnya.');
         }
 
+        $candidateDocuments = $documentService->documentsFor($user);
         $validated = $request->validate([
-            'resume_name' => ['required', 'string', 'max:255'],
+            'resume_document_path' => ['required', 'string', Rule::in(array_column($candidateDocuments, 'path'))],
             'portfolio_url' => ['nullable', 'url', 'max:255'],
             'accessibility_notes' => ['nullable', 'string', 'max:1500'],
             'consent_agreement' => ['required', 'accepted'],
         ], [
-            'resume_name.required' => 'Pilih atau tentukan CV/Resume yang ingin Anda kirim.',
+            'resume_document_path.required' => 'Pilih dokumen CV atau portofolio yang ingin Anda kirim.',
+            'resume_document_path.in' => 'Dokumen yang dipilih tidak tersedia di profil Anda.',
             'portfolio_url.url' => 'Format tautan portofolio harus berupa URL yang valid (misal: https://...).',
             'consent_agreement.accepted' => 'Anda harus menyetujui pernyataan persetujuan pembagian data aksesibilitas.',
         ]);
 
-        $application = JobApplication::create([
-            'user_id' => $user->id,
-            'job_vacancy_id' => $vacancy->id,
-            'resume_name' => $validated['resume_name'],
-            'portfolio_url' => $validated['portfolio_url'] ?? null,
-            'accessibility_notes' => $validated['accessibility_notes'] ?? null,
-            'consent_agreement' => true,
-            'status' => 'pending',
-        ]);
+        $application = DB::transaction(function () use ($user, $vacancy, $validated, $documentService): JobApplication {
+            $lockedUser = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $currentDocuments = $documentService->documentsFor($lockedUser);
+            $selectedDocument = collect($currentDocuments)->firstWhere('path', $validated['resume_document_path']);
+
+            if ($selectedDocument === null) {
+                throw ValidationException::withMessages([
+                    'resume_document_path' => 'Dokumen yang dipilih tidak lagi tersedia di profil Anda.',
+                ]);
+            }
+
+            return JobApplication::create([
+                'user_id' => $lockedUser->id,
+                'job_vacancy_id' => $vacancy->id,
+                'resume_name' => $selectedDocument['name'],
+                'resume_document_path' => $selectedDocument['path'],
+                'portfolio_url' => $validated['portfolio_url'] ?? null,
+                'accessibility_notes' => $validated['accessibility_notes'] ?? null,
+                'consent_agreement' => true,
+                'status' => 'pending',
+            ]);
+        });
 
         // Notify HRD owner about the new candidate application
         $hrdOwner = $vacancy->company?->user;
@@ -439,7 +460,7 @@ class KandidatController extends Controller
         // Notify HRD owner if available
         $hrdUserId = $application->jobVacancy?->company?->user_id;
         if ($hrdUserId) {
-            \App\Models\Notification::create([
+            Notification::create([
                 'user_id' => $hrdUserId,
                 'type' => 'offer_accepted',
                 'title' => 'Kandidat Menerima Tawaran Kerja',
@@ -497,7 +518,7 @@ class KandidatController extends Controller
         // Notify HRD owner if available
         $hrdUserId = $application->jobVacancy?->company?->user_id;
         if ($hrdUserId) {
-            \App\Models\Notification::create([
+            Notification::create([
                 'user_id' => $hrdUserId,
                 'type' => 'offer_declined',
                 'title' => 'Tawaran Ditolak Kandidat',
@@ -519,7 +540,7 @@ class KandidatController extends Controller
     /**
      * Halaman Profil & Preferensi Aksesibilitas Kandidat (GET /kandidat/profil)
      */
-    public function profil(Request $request)
+    public function profil(Request $request, CandidateDocumentService $documentService)
     {
         $user = Auth::user();
 
@@ -533,7 +554,23 @@ class KandidatController extends Controller
             && str_starts_with($resumePath, 'resumes/')
             && Storage::disk('public')->exists($resumePath);
 
-        return view('kandidat.profil', compact('user', 'hasResume'));
+        $hasApplicationsWithoutDocumentSnapshot = $user->applications()
+            ->whereNull('resume_document_path')
+            ->exists();
+        $documents = collect($documentService->documentsFor($user))
+            ->map(function (array $document) use ($user, $hasApplicationsWithoutDocumentSnapshot): array {
+                $document['is_used'] = JobApplication::where('user_id', $user->id)
+                    ->where('resume_document_path', $document['path'])
+                    ->exists()
+                    || (
+                        $document['path'] === $user->resume_file
+                        && $hasApplicationsWithoutDocumentSnapshot
+                    );
+
+                return $document;
+            });
+
+        return view('kandidat.profil', compact('user', 'hasResume', 'documents'));
     }
 
     public function previewCv(): StreamedResponse
@@ -559,7 +596,7 @@ class KandidatController extends Controller
     /**
      * Simpan perubahan profil & preferensi kandidat (POST /kandidat/profil)
      */
-    public function updateProfil(Request $request)
+    public function updateProfil(Request $request, CandidateDocumentService $documentService)
     {
         $user = Auth::user();
 
@@ -600,52 +637,102 @@ class KandidatController extends Controller
 
         // TAB 3: CV & PORTOFOLIO
         if ($section === 'cv') {
+            $existingDocuments = $documentService->documentsFor($user);
+            $existingPaths = array_column($existingDocuments, 'path');
             $validated = $request->validate([
-                'portfolio_url' => 'nullable|string|max:255',
-                'linkedin_url' => 'nullable|string|max:255',
+                'portfolio_url' => ['nullable', 'url', 'max:255'],
+                'linkedin_url' => ['nullable', 'url', 'max:255'],
                 'cv_file' => ['nullable', 'file', 'mimes:pdf', 'extensions:pdf', 'max:5120'],
+                'documents' => ['nullable', 'array', 'max:3'],
+                'documents.*.type' => ['required', 'in:cv,portfolio'],
+                'documents.*.file' => ['required', 'file', 'mimes:pdf', 'extensions:pdf', 'max:5120'],
+                'remove_documents' => ['nullable', 'array', 'max:3'],
+                'remove_documents.*' => ['required', 'string', Rule::in($existingPaths)],
             ], [
+                'portfolio_url.url' => 'Tautan portofolio harus berupa URL yang valid.',
+                'linkedin_url.url' => 'Tautan LinkedIn harus berupa URL yang valid.',
                 'cv_file.mimes' => 'CV harus berupa dokumen PDF.',
                 'cv_file.extensions' => 'Ekstensi berkas CV harus .pdf.',
                 'cv_file.max' => 'Ukuran CV maksimal 5 MB.',
+                'documents.*.type.required' => 'Pilih jenis setiap dokumen.',
+                'documents.*.file.required' => 'Pilih file untuk setiap dokumen baru.',
+                'documents.*.file.mimes' => 'Dokumen harus berupa PDF.',
+                'documents.*.file.extensions' => 'Ekstensi dokumen harus .pdf.',
+                'documents.*.file.max' => 'Ukuran setiap dokumen maksimal 5 MB.',
             ]);
 
-            $cvFile = $request->file('cv_file');
-            $oldResumePath = $user->resume_file;
-            unset($validated['cv_file']);
-
-            if ($cvFile instanceof UploadedFile) {
-                $fileName = Str::slug(pathinfo($cvFile->getClientOriginalName(), PATHINFO_FILENAME)) ?: 'cv';
-                $newResumePath = $cvFile->storeAs(
-                    'resumes',
-                    $fileName.'-'.Str::uuid().'.pdf',
-                    'public'
-                );
-
-                if ($newResumePath === false) {
-                    throw new RuntimeException('Failed to store candidate CV.');
-                }
-
-                $validated['resume_file'] = $newResumePath;
+            $removePaths = array_values(array_unique($validated['remove_documents'] ?? []));
+            $uploadedDocuments = $validated['documents'] ?? [];
+            if ($request->hasFile('cv_file')) {
+                $uploadedDocuments[] = [
+                    'type' => 'cv',
+                    'file' => $request->file('cv_file'),
+                ];
             }
 
-            $user->update($validated);
+            DB::transaction(function () use ($user, $validated, $removePaths, $uploadedDocuments, $documentService): void {
+                $lockedUser = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+                $lockedDocuments = $documentService->documentsFor($lockedUser);
+                $lockedPaths = array_column($lockedDocuments, 'path');
 
-            if (
-                isset($newResumePath)
-                && is_string($oldResumePath)
-                && str_starts_with($oldResumePath, 'resumes/')
-                && Storage::disk('public')->exists($oldResumePath)
-                && ! Storage::disk('public')->delete($oldResumePath)
-            ) {
-                Log::warning('Unable to remove the replaced candidate CV.', [
-                    'user_id' => $user->id,
-                    'resume_path' => $oldResumePath,
+                if (array_diff($removePaths, $lockedPaths) !== []) {
+                    throw ValidationException::withMessages([
+                        'remove_documents' => 'Dokumen yang akan dihapus sudah berubah. Muat ulang halaman dan coba lagi.',
+                    ]);
+                }
+
+                $remainingDocuments = array_values(array_filter(
+                    $lockedDocuments,
+                    fn (array $document): bool => ! in_array($document['path'], $removePaths, true)
+                ));
+
+                if (count($remainingDocuments) + count($uploadedDocuments) > 3) {
+                    throw ValidationException::withMessages([
+                        'documents' => 'Maksimal 3 dokumen CV dan portofolio. Hapus dokumen lama sebelum menambah file.',
+                    ]);
+                }
+
+                $usedPaths = JobApplication::where('user_id', $lockedUser->id)
+                    ->whereIn('resume_document_path', $removePaths)
+                    ->pluck('resume_document_path')
+                    ->all();
+                $legacyResumeIsUsed = is_string($lockedUser->resume_file)
+                    && in_array($lockedUser->resume_file, $removePaths, true)
+                    && $lockedUser->applications()->whereNull('resume_document_path')->exists();
+
+                if ($usedPaths !== [] || $legacyResumeIsUsed) {
+                    throw ValidationException::withMessages([
+                        'remove_documents' => 'Dokumen yang sudah digunakan pada lamaran tidak dapat dihapus.',
+                    ]);
+                }
+
+                $newDocuments = [];
+                foreach ($uploadedDocuments as $uploadedDocument) {
+                    $newDocuments[] = $documentService->storeUploadedDocument(
+                        $uploadedDocument['file'],
+                        $uploadedDocument['type']
+                    );
+                }
+
+                $updatedDocuments = array_merge($newDocuments, $remainingDocuments);
+                $lockedUser->update([
+                    'portfolio_url' => $validated['portfolio_url'] ?? null,
+                    'linkedin_url' => $validated['linkedin_url'] ?? null,
                 ]);
+                $documentService->synchronize($lockedUser, $updatedDocuments);
+            });
+
+            foreach ($removePaths as $removePath) {
+                if (Storage::disk('public')->exists($removePath) && ! Storage::disk('public')->delete($removePath)) {
+                    Log::warning('Unable to remove a candidate document.', [
+                        'user_id' => $user->id,
+                        'document_path' => $removePath,
+                    ]);
+                }
             }
 
             return redirect()->route('kandidat.profil', ['tab' => 'cv'])
-                ->with('success', 'Dokumen CV dan tautan portofolio berhasil disimpan!');
+                ->with('success', 'Dokumen CV/portofolio dan tautan profil berhasil disimpan!');
         }
 
         // TAB 5: PENGATURAN KEAMANAN & PASSWORD

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\User;
 use App\Models\UserAccessibilityPreference;
+use App\Services\CandidateDocumentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -23,7 +24,7 @@ class AuthController extends Controller
         return view('auth.register');
     }
 
-    public function register(Request $request)
+    public function register(Request $request, CandidateDocumentService $documentService)
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -31,6 +32,14 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'role' => ['required', 'in:kandidat,user,hrd,company'],
             'accessibility_category' => ['nullable', 'string', 'in:fisik,komunikasi,digital,neurodiverse'],
+            'documents' => ['exclude_unless:role,kandidat', 'nullable', 'array', 'max:3'],
+            'documents.*.type' => ['exclude_unless:role,kandidat', 'required', 'in:cv,portfolio'],
+            'documents.*.file' => ['exclude_unless:role,kandidat', 'required', 'file', 'mimes:pdf', 'extensions:pdf', 'max:5120'],
+        ], [
+            'documents.max' => 'Anda dapat mengunggah maksimal 3 dokumen.',
+            'documents.*.file.mimes' => 'Dokumen harus berupa PDF.',
+            'documents.*.file.extensions' => 'Ekstensi dokumen harus .pdf.',
+            'documents.*.file.max' => 'Ukuran setiap dokumen maksimal 5 MB.',
         ]);
 
         $user = User::create([
@@ -40,6 +49,19 @@ class AuthController extends Controller
             'password' => Hash::make($validated['password']),
             'role' => $validated['role'],
         ]);
+
+        $uploadedDocuments = $validated['documents'] ?? [];
+        if ($uploadedDocuments !== []) {
+            $documents = [];
+            foreach ($uploadedDocuments as $uploadedDocument) {
+                $documents[] = $documentService->storeUploadedDocument(
+                    $uploadedDocument['file'],
+                    $uploadedDocument['type']
+                );
+            }
+
+            $documentService->synchronize($user, $documents);
+        }
 
         if (! empty($validated['accessibility_category'])) {
             UserAccessibilityPreference::create([

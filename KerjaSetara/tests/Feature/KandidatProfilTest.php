@@ -122,18 +122,80 @@ class KandidatProfilTest extends TestCase
         ]);
 
         $response->assertRedirect('/kandidat/profil?tab=cv');
-        $response->assertSessionHas('success', 'Dokumen CV dan tautan portofolio berhasil disimpan!');
+        $response->assertSessionHas('success', 'Dokumen CV/portofolio dan tautan profil berhasil disimpan!');
 
         $this->kandidat->refresh();
         $this->assertStringStartsWith('resumes/cv-nadia-2026-updated-', $this->kandidat->resume_file);
         Storage::disk('public')->assertExists($this->kandidat->resume_file);
-        Storage::disk('public')->assertMissing($previousResumePath);
+        Storage::disk('public')->assertExists($previousResumePath);
+        $this->assertCount(2, $this->kandidat->application_documents);
         $this->assertDatabaseHas('users', [
             'id' => $this->kandidat->id,
             'portfolio_url' => 'https://dribbble.com/nadiasaras',
             'linkedin_url' => 'https://linkedin.com/in/nadiasaras-pro',
             'resume_file' => $this->kandidat->resume_file,
         ]);
+    }
+
+    public function test_kandidat_can_add_multiple_document_types_to_their_profile(): void
+    {
+        Storage::fake('public');
+
+        $response = $this->actingAs($this->kandidat)->post('/kandidat/profil', [
+            '_section' => 'cv',
+            'documents' => [
+                [
+                    'type' => 'cv',
+                    'file' => UploadedFile::fake()->createWithContent('CV Profil.pdf', '%PDF-1.4 CV'),
+                ],
+                [
+                    'type' => 'portfolio',
+                    'file' => UploadedFile::fake()->createWithContent('Karya Profil.pdf', '%PDF-1.4 portfolio'),
+                ],
+            ],
+        ]);
+
+        $response->assertRedirect('/kandidat/profil?tab=cv');
+        $this->kandidat->refresh();
+        $this->assertCount(2, $this->kandidat->application_documents);
+        $this->assertSame(['cv', 'portfolio'], array_column($this->kandidat->application_documents, 'type'));
+        $this->assertSame($this->kandidat->application_documents[0]['path'], $this->kandidat->resume_file);
+        foreach ($this->kandidat->application_documents as $document) {
+            Storage::disk('public')->assertExists($document['path']);
+        }
+    }
+
+    public function test_kandidat_cannot_exceed_three_documents_across_profile_and_uploads(): void
+    {
+        Storage::fake('public');
+        $existingDocuments = [
+            ['type' => 'cv', 'name' => 'CV.pdf', 'path' => 'resumes/existing-cv.pdf'],
+            ['type' => 'portfolio', 'name' => 'Portfolio.pdf', 'path' => 'portfolios/existing-portfolio.pdf'],
+        ];
+        Storage::disk('public')->put($existingDocuments[0]['path'], '%PDF-1.4 CV');
+        Storage::disk('public')->put($existingDocuments[1]['path'], '%PDF-1.4 portfolio');
+        $this->kandidat->forceFill([
+            'resume_file' => $existingDocuments[0]['path'],
+            'application_documents' => $existingDocuments,
+        ])->save();
+
+        $response = $this->actingAs($this->kandidat)->post('/kandidat/profil', [
+            '_section' => 'cv',
+            'documents' => [
+                [
+                    'type' => 'cv',
+                    'file' => UploadedFile::fake()->createWithContent('CV Tambahan.pdf', '%PDF-1.4 CV'),
+                ],
+                [
+                    'type' => 'portfolio',
+                    'file' => UploadedFile::fake()->createWithContent('Portofolio Tambahan.pdf', '%PDF-1.4 portfolio'),
+                ],
+            ],
+        ]);
+
+        $response->assertSessionHasErrors('documents');
+        $this->assertCount(2, $this->kandidat->fresh()->application_documents);
+        $this->assertCount(2, Storage::disk('public')->allFiles());
     }
 
     public function test_kandidat_can_preview_and_download_their_uploaded_cv(): void

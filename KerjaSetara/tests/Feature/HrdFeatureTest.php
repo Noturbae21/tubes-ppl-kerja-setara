@@ -168,7 +168,11 @@ class HrdFeatureTest extends TestCase
         })->first();
 
         $response = $this->actingAs($this->hrUser)->post("/hrd/pelamar/{$application->id}/status", [
+            'application_id' => $application->id,
             'status' => 'interview',
+            'interview_at' => now('Asia/Jakarta')->addDays(2)->format('Y-m-d\TH:i'),
+            'interview_method' => 'Zoom Meeting',
+            'interview_link' => 'https://zoom.us/j/example-meeting',
         ]);
 
         $response->assertRedirect();

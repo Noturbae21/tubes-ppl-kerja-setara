@@ -320,9 +320,9 @@ class JobApplicationSeeder extends Seeder
                     'consent_agreement' => true,
                     'status' => 'interview',
                     'created_at' => Carbon::create(2026, 10, 5, 9, 30, 0),
-                    'interview_at' => Carbon::create(2026, 10, 28, 10, 0, 0),
-                    'interview_method' => 'Online via Zoom Meeting (Tautan otomatis aktif 10 menit sebelum jadwal)',
-                    'interview_link' => 'https://zoom.us/j/9876543210',
+                    'interview_at' => Carbon::now('Asia/Jakarta')->addDays(3)->startOfHour()->utc(),
+                    'interview_method' => 'Zoom Meeting',
+                    'interview_link' => null,
                     'interview_assistive_facilities' => 'Auto-Caption / Subtitle aktif & Penerjemah Isyarat (BISINDO).',
                 ]
             );

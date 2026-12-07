@@ -14,6 +14,7 @@ class JobApplication extends Model
         'user_id',
         'job_vacancy_id',
         'resume_name',
+        'resume_document_path',
         'portfolio_url',
         'accessibility_notes',
         'consent_agreement',
@@ -98,10 +99,11 @@ class JobApplication extends Model
     {
         return match ($this->status) {
             'interview' => 'Tahap Wawancara',
-            'pending', 'reviewed' => 'Menunggu Review HR',
+            'pending' => 'Menunggu Review HR',
+            'reviewed' => 'Lolos Review Administrasi',
             'shortlisted' => 'Lolos Berkas',
             'offered' => 'Tawaran Kerja Diterima 🎉',
-            'accepted' => 'Tawaran Disetujui 🎉',
+            'accepted' => $this->offer_status === 'accepted' ? 'Tawaran Disetujui 🎉' : 'Diterima Perusahaan',
             'declined_by_candidate' => 'Tawaran Ditolak',
             'rejected' => 'Tidak Dilanjutkan',
             'cancelled' => 'Dibatalkan',
@@ -130,7 +132,8 @@ class JobApplication extends Model
     {
         return match ($this->status) {
             'interview' => 'bg-[#fef3c7] text-[#92400e] border border-amber-200/60',
-            'pending', 'reviewed' => 'bg-[#fef9c3] text-[#854d0e] border border-amber-200/60',
+            'pending' => 'bg-[#fef9c3] text-[#854d0e] border border-amber-200/60',
+            'reviewed' => 'bg-indigo-50 text-indigo-800 border border-indigo-200',
             'shortlisted' => 'bg-blue-50 text-blue-800 border border-blue-200',
             'offered' => 'bg-[#ecfdf5] text-[#065f46] border border-emerald-200/60',
             'accepted' => 'bg-emerald-600 text-white border border-emerald-700',
@@ -173,7 +176,7 @@ class JobApplication extends Model
     public function getFormattedInterviewDateAttribute(): string
     {
         if (! $this->interview_at) {
-            return 'Rabu, 28 Oktober 2026 - Pukul 10.00 WIB';
+            return 'Jadwal belum ditentukan.';
         }
 
         $days = [
@@ -186,11 +189,12 @@ class JobApplication extends Model
             7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
         ];
 
-        $dayName = $days[$this->interview_at->format('l')] ?? $this->interview_at->format('l');
-        $monthName = $months[$this->interview_at->month] ?? $this->interview_at->format('F');
-        $time = $this->interview_at->format('H.i');
+        $interviewAtWib = $this->interview_at->copy()->setTimezone('Asia/Jakarta');
+        $dayName = $days[$interviewAtWib->format('l')] ?? $interviewAtWib->format('l');
+        $monthName = $months[$interviewAtWib->month] ?? $interviewAtWib->format('F');
+        $time = $interviewAtWib->format('H.i');
 
-        return "{$dayName}, {$this->interview_at->day} {$monthName} {$this->interview_at->year} - Pukul {$time} WIB";
+        return "{$dayName}, {$interviewAtWib->day} {$monthName} {$interviewAtWib->year} - Pukul {$time} WIB";
     }
 
     /**
@@ -199,7 +203,7 @@ class JobApplication extends Model
     public function getFormattedOfferStartDateAttribute(): string
     {
         if (! $this->offer_start_date) {
-            return 'Senin, 2 November 2026';
+            return 'Belum ditentukan.';
         }
 
         $days = [
@@ -224,7 +228,7 @@ class JobApplication extends Model
     public function getFormattedRejectionDateAttribute(): string
     {
         if (! $this->rejection_date) {
-            return '18 September 2026';
+            return 'Tanggal keputusan belum tersedia.';
         }
 
         $months = [

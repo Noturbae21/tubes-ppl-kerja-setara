@@ -64,7 +64,14 @@
             <div class="lg:col-span-7 p-8 sm:p-10 lg:p-12 flex flex-col justify-center"
                  x-data="{
                      role: '{{ old('role', request('role', 'kandidat')) }}',
-                     category: '{{ old('accessibility_category', 'fisik') }}'
+                     category: '{{ old('accessibility_category', 'fisik') }}',
+                     documents: [],
+                     addDocument() {
+                         if (this.documents.length < 3) this.documents.push({ type: 'cv', name: '' });
+                     },
+                     removeDocument(index) {
+                         this.documents.splice(index, 1);
+                     }
                  }">
                 <div class="max-w-md w-full mx-auto">
 
@@ -91,7 +98,7 @@
                         </div>
                     @endif
 
-                    <form method="POST" action="{{ route('register') }}" class="space-y-4">
+                    <form method="POST" action="{{ route('register') }}" enctype="multipart/form-data" class="space-y-4">
                         @csrf
 
                         <!-- Role Selector -->
@@ -163,6 +170,57 @@
                                 <option value="neurodiverse" {{ old('accessibility_category') == 'neurodiverse' ? 'selected' : '' }}>🧠 Lingkungan Neurodiverse (Ruang Tenang, Fleksibel)</option>
                             </select>
                             <p class="text-[11px] text-slate-500 mt-1">Dapat diatur lebih rinci lagi di profil Anda nantinya.</p>
+                        </div>
+
+                        <div x-show="role === 'kandidat'" x-transition class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                            <div class="flex items-start justify-between gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">CV &amp; Portofolio</label>
+                                    <p class="text-[11px] text-slate-500 mt-1">PDF maksimal 5 MB per file. Maksimal 3 dokumen; boleh ditambahkan nanti melalui profil.</p>
+                                </div>
+                                <span class="text-xs font-bold text-slate-600 shrink-0" x-text="documents.length + '/3'"></span>
+                            </div>
+
+                            <template x-for="(document, index) in documents" :key="index">
+                                <div class="grid grid-cols-1 sm:grid-cols-[1fr_1.5fr_auto] gap-2 items-end">
+                                    <div>
+                                        <label :for="'registration-document-type-' + index" class="block text-[11px] font-semibold text-slate-600 mb-1">Jenis</label>
+                                        <select :id="'registration-document-type-' + index"
+                                                :name="'documents[' + index + '][type]'"
+                                                x-model="document.type"
+                                                :disabled="role !== 'kandidat'"
+                                                required
+                                                class="input-field text-sm">
+                                            <option value="cv">CV</option>
+                                            <option value="portfolio">Portofolio</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label :for="'registration-document-file-' + index" class="block text-[11px] font-semibold text-slate-600 mb-1">File PDF</label>
+                                        <input :id="'registration-document-file-' + index"
+                                               :name="'documents[' + index + '][file]'"
+                                               type="file"
+                                               accept=".pdf,application/pdf"
+                                               :disabled="role !== 'kandidat'"
+                                               required
+                                               class="block w-full text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-blue-900">
+                                    </div>
+                                    <button type="button"
+                                            @click="removeDocument(index)"
+                                            :disabled="role !== 'kandidat'"
+                                            class="px-3 py-2 rounded-lg border border-slate-300 text-slate-600 hover:bg-white text-xs font-semibold">
+                                        Hapus
+                                    </button>
+                                </div>
+                            </template>
+
+                            <button type="button"
+                                    @click="addDocument()"
+                                    x-show="documents.length < 3"
+                                    :disabled="role !== 'kandidat'"
+                                    class="px-3 py-2 rounded-lg bg-white border border-blue-200 text-blue-900 hover:bg-blue-50 text-xs font-bold">
+                                + Tambah CV / Portofolio
+                            </button>
                         </div>
 
                         <!-- Password Fields -->

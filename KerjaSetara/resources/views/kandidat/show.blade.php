@@ -7,8 +7,7 @@
 <div class="bg-slate-50 min-h-screen py-8"
      x-data="{ 
          applyModalOpen: false, 
-         selectedResume: '{{ $candidateResumes[0] }}',
-         showUploadNew: false 
+         selectedResume: @js($selectedDocumentPath)
      }">
 
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -556,24 +555,35 @@
                 <form action="{{ route('kandidat.lowongan.apply', $vacancy->id) }}" method="POST" class="p-6 space-y-5">
                     @csrf
 
-                    <!-- 1. Pilihan Dropdown CV / Resume Tersimpan -->
-                    <div>
-                        <label for="resume-select" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                            Pilih CV / Resume Tersimpan <span class="text-red-600">*</span>
-                        </label>
-                        <select name="resume_name"
-                                id="resume-select"
-                                required
-                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 bg-slate-50 focus:bg-white focus:border-blue-700 focus:ring-2 focus:ring-blue-600 focus:outline-none transition-all">
-                            @foreach($candidateResumes as $resume)
-                                <option value="{{ $resume }}">{{ $resume }}</option>
-                            @endforeach
-                            <option value="Unggah Dokumen CV Baru (.pdf)">+ Gunakan / Unggah Dokumen CV Baru</option>
-                        </select>
-                        <span class="text-[11px] text-slate-500 mt-1 block">
-                            Perekrut dapat mengakses riwayat pendidikan, keahlian, dan portofolio Anda melalui dokumen ini.
-                        </span>
-                    </div>
+                    <!-- 1. Pilihan dokumen yang benar-benar tersimpan di profil -->
+                    @if (count($candidateDocuments) > 0)
+                        <div>
+                            <label for="resume-select" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                                Pilih CV / Portofolio <span class="text-red-600">*</span>
+                            </label>
+                            <select name="resume_document_path"
+                                    id="resume-select"
+                                    required
+                                    x-model="selectedResume"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 bg-slate-50 focus:bg-white focus:border-blue-700 focus:ring-2 focus:ring-blue-600 focus:outline-none transition-all">
+                                @foreach($candidateDocuments as $document)
+                                    <option value="{{ $document['path'] }}" @selected($selectedDocumentPath === $document['path'])>
+                                        {{ $document['type'] === 'cv' ? 'CV' : 'Portofolio' }} — {{ $document['name'] }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <span class="text-[11px] text-slate-500 mt-1 block">
+                                HRD akan menerima dokumen yang Anda pilih di sini.
+                            </span>
+                        </div>
+                    @else
+                        <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                            <p class="font-semibold">Belum ada dokumen CV atau portofolio di profil Anda.</p>
+                            <a href="{{ route('kandidat.profil', ['tab' => 'cv']) }}" class="mt-2 inline-flex font-bold underline">
+                                Tambahkan dokumen di profil sebelum melamar
+                            </a>
+                        </div>
+                    @endif
 
                     <!-- 2. Input Link Portofolio (Opsional) -->
                     <div>
@@ -589,6 +599,7 @@
                             <input type="url"
                                    name="portfolio_url"
                                    id="portfolio-input"
+                                   value="{{ old('portfolio_url', auth()->user()?->portfolio_url) }}"
                                    placeholder="https://linkedin.com/in/... atau https://github.com/..."
                                    class="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-800 placeholder-slate-400 bg-slate-50 focus:bg-white focus:border-blue-700 focus:ring-2 focus:ring-blue-600 focus:outline-none transition-all">
                         </div>
@@ -636,13 +647,20 @@
                                 class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 font-semibold text-sm transition-colors focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none">
                             Batal
                         </button>
-                        <button type="submit"
-                                class="px-6 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-sm rounded-xl shadow-md transition-all flex items-center gap-2 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none">
-                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                            </svg>
-                            <span>Kirim Lamaran</span>
-                        </button>
+                        @if (count($candidateDocuments) > 0)
+                            <button type="submit"
+                                    class="px-6 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-sm rounded-xl shadow-md transition-all flex items-center gap-2 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                                </svg>
+                                <span>Kirim Lamaran</span>
+                            </button>
+                        @else
+                            <a href="{{ route('kandidat.profil', ['tab' => 'cv']) }}"
+                               class="px-6 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-sm rounded-xl shadow-md transition-all">
+                                Kelola Dokumen Profil
+                            </a>
+                        @endif
                     </div>
 
                 </form>

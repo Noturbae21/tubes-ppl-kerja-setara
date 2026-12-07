@@ -513,9 +513,114 @@
                         <p class="text-xs sm:text-sm text-slate-500 mt-1">Unggah dokumen lamaran terbaik Anda agar mudah dilihat oleh recruiter perusahaan.</p>
                     </div>
 
-                    <form method="POST" action="{{ route('kandidat.profil.update') }}" enctype="multipart/form-data" class="space-y-6">
+                    <form method="POST"
+                          action="{{ route('kandidat.profil.update') }}"
+                          enctype="multipart/form-data"
+                          class="space-y-6"
+                          x-data="{
+                              newDocuments: [],
+                              maxNewDocuments: {{ max(0, 2 - $documents->count()) }},
+                              addDocument() {
+                                  if (this.newDocuments.length < this.maxNewDocuments) this.newDocuments.push({ type: 'cv' });
+                              },
+                              removeNewDocument(index) {
+                                  this.newDocuments.splice(index, 1);
+                              }
+                          }">
                         @csrf
                         <input type="hidden" name="_section" value="cv">
+
+                        <div class="space-y-4">
+                            <div class="flex items-start justify-between gap-3">
+                                <div>
+                                    <h3 class="text-sm font-bold text-slate-900">Dokumen CV &amp; Portofolio</h3>
+                                    <p class="text-[11px] text-slate-500 mt-1">Maksimal 3 dokumen gabungan. File PDF, maksimal 5 MB per file.</p>
+                                </div>
+                                <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-900 shrink-0">{{ $documents->count() }}/3</span>
+                            </div>
+
+                            @if ($errors->any())
+                                <div class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700" role="alert">
+                                    <ul class="list-disc list-inside space-y-1">
+                                        @foreach ($errors->all() as $error)
+                                            <li>{{ $error }}</li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
+
+                            @forelse ($documents as $document)
+                                <div class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+                                    <div class="min-w-0">
+                                        <span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide {{ $document['type'] === 'cv' ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-700' }}">
+                                            {{ $document['type'] === 'cv' ? 'CV' : 'Portofolio' }}
+                                        </span>
+                                        <a href="{{ asset('storage/'.$document['path']) }}"
+                                           target="_blank"
+                                           rel="noopener"
+                                           class="mt-1 block truncate text-sm font-semibold text-slate-900 hover:text-blue-800">
+                                            {{ $document['name'] }}
+                                        </a>
+                                    </div>
+                                    @if ($document['is_used'])
+                                        <span class="text-[11px] font-medium text-slate-500">Terkait lamaran aktif/terdahulu — tidak dapat dihapus</span>
+                                    @else
+                                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-rose-700">
+                                            <input type="checkbox"
+                                                   name="remove_documents[]"
+                                                   value="{{ $document['path'] }}"
+                                                   class="h-4 w-4 rounded border-rose-300 text-rose-700 focus:ring-rose-600">
+                                            Hapus dokumen
+                                        </label>
+                                    @endif
+                                </div>
+                            @empty
+                                <div class="rounded-xl border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-600">
+                                    Belum ada CV tersimpan. Tambahkan CV atau portofolio untuk melamar pekerjaan.
+                                </div>
+                            @endforelse
+                        </div>
+
+                        @if ($documents->count() < 3)
+                            <div class="space-y-3 border-t border-slate-100 pt-4">
+                                <template x-for="(document, index) in newDocuments" :key="index">
+                                    <div class="grid grid-cols-1 sm:grid-cols-[1fr_1.5fr_auto] gap-2 items-end rounded-xl bg-slate-50 p-3">
+                                        <div>
+                                            <label :for="'profile-document-type-' + index" class="block text-[11px] font-semibold text-slate-600 mb-1">Jenis dokumen</label>
+                                            <select :id="'profile-document-type-' + index"
+                                                    :name="'documents[' + index + '][type]'"
+                                                    x-model="document.type"
+                                                    required
+                                                    class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                                                <option value="cv">CV</option>
+                                                <option value="portfolio">Portofolio</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label :for="'profile-document-file-' + index" class="block text-[11px] font-semibold text-slate-600 mb-1">File PDF</label>
+                                            <input :id="'profile-document-file-' + index"
+                                                   :name="'documents[' + index + '][file]'"
+                                                   type="file"
+                                                   accept=".pdf,application/pdf"
+                                                   required
+                                                   class="block w-full text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-blue-900">
+                                        </div>
+                                        <button type="button"
+                                                @click="removeNewDocument(index)"
+                                                class="px-3 py-2 rounded-lg border border-slate-300 text-slate-600 hover:bg-white text-xs font-semibold">
+                                            Hapus
+                                        </button>
+                                    </div>
+                                </template>
+
+                                <button type="button"
+                                        @click="addDocument()"
+                                        x-show="newDocuments.length < maxNewDocuments"
+                                        class="px-3 py-2 rounded-lg bg-blue-50 text-blue-900 hover:bg-blue-100 text-xs font-bold">
+                                    + Tambah CV / Portofolio
+                                </button>
+                            </div>
+                        @endif
 
                         <!-- Dokumen CV / Resume Utama -->
                         <div class="space-y-3">
@@ -545,9 +650,10 @@
                             </div>
 
                             <div class="flex flex-wrap items-center gap-3" x-data="{ selectedCvName: '' }">
+                                @if ($documents->count() < 3)
                                 <label for="cv_file"
                                        class="px-4 py-2 bg-blue-50/80 hover:bg-blue-100 text-blue-900 text-xs font-semibold rounded-xl transition-colors cursor-pointer">
-                                    Ganti File CV
+                                    Tambah File CV
                                 </label>
                                 <input id="cv_file"
                                        name="cv_file"
@@ -557,6 +663,7 @@
                                        aria-describedby="cv_upload_help"
                                        x-on:change="selectedCvName = $event.target.files.length ? $event.target.files[0].name : ''">
                                 <span x-show="selectedCvName" x-text="selectedCvName" class="text-xs text-slate-600"></span>
+                                @endif
                                 @if ($hasResume)
                                     <a href="{{ route('kandidat.profil.cv.preview') }}"
                                        target="_blank"
@@ -585,7 +692,7 @@
                                 <input type="url" 
                                        id="input_portfolio_url"
                                        name="portfolio_url" 
-                                       value="{{ old('portfolio_url', $user->portfolio_url ?: 'https://behance.net/nadiasaras') }}" 
+                                       value="{{ old('portfolio_url', $user->portfolio_url) }}"
                                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 bg-white focus:border-blue-800 focus:ring-1 focus:ring-blue-800 focus:outline-none" 
                                        placeholder="https://behance.net/username">
                             </div>
@@ -595,7 +702,7 @@
                                 <input type="url" 
                                        id="input_linkedin_url"
                                        name="linkedin_url" 
-                                       value="{{ old('linkedin_url', $user->linkedin_url ?: 'https://linkedin.com/in/nadiasaraswati') }}" 
+                                       value="{{ old('linkedin_url', $user->linkedin_url) }}"
                                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 bg-white focus:border-blue-800 focus:ring-1 focus:ring-blue-800 focus:outline-none" 
                                        placeholder="https://linkedin.com/in/username">
                             </div>

@@ -10,6 +10,8 @@ use App\Services\MatchingService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class HrdApplicantController extends Controller
 {
@@ -88,6 +90,10 @@ class HrdApplicantController extends Controller
         $initials = count($words) >= 2 ? strtoupper(substr($words[0], 0, 1).substr($words[1], 0, 1)) : strtoupper(substr($clean, 0, 2));
 
         $candidateSkills = $scoreData['skills']['candidate_skills'] ?? [];
+        $resumePath = $application->resume_document_path ?? $user->resume_file;
+        $hasResume = is_string($resumePath)
+            && (str_starts_with($resumePath, 'resumes/') || str_starts_with($resumePath, 'portfolios/'))
+            && Storage::disk('public')->exists($resumePath);
 
         return response()->json([
             'id' => $application->id,
@@ -107,7 +113,7 @@ class HrdApplicantController extends Controller
             'accessibility' => $scoreData['accessibility'],
             'skills_matching' => $scoreData['skills'],
             'resume_name' => $application->resume_name ?? 'CV_'.str_replace(' ', '_', $user->name).'.pdf',
-            'resume_url' => $user->resume_file ? asset('storage/'.$user->resume_file) : '#',
+            'resume_url' => $hasResume ? asset('storage/'.$resumePath) : '#',
             'portfolio_url' => $application->portfolio_url ?? $user->portfolio_url ?? '#',
             'accessibility_notes' => $application->accessibility_notes ?: ($user->accessibility_notes ?: 'Tidak ada catatan khusus.'),
             'experience' => [
@@ -126,39 +132,77 @@ class HrdApplicantController extends Controller
     public function updateStatus(Request $request, JobApplication $application)
     {
         $this->authorizeCompanyApplication($application);
+        $todayWib = Carbon::now('Asia/Jakarta')->toDateString();
 
         $validated = $request->validate([
+            'application_id' => ['required', 'integer', 'in:'.$application->id],
             'status' => ['required', 'string', 'in:pending,reviewed,interview,offered,accepted,rejected'],
-            'interview_method' => ['nullable', 'string', 'max:255'],
-            'interview_at' => ['nullable', 'date'],
-            'rejection_feedback' => ['nullable', 'string'],
+            'interview_method' => ['required_if:status,interview', 'nullable', 'string', 'max:255'],
+            'interview_at' => [
+                'required_if:status,interview',
+                'nullable',
+                'bail',
+                'date_format:Y-m-d\TH:i',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/D', $value)) {
+                        return;
+                    }
+
+                    $interviewAt = Carbon::createFromFormat('Y-m-d\TH:i', $value, 'Asia/Jakarta');
+                    if ($interviewAt && $interviewAt->lessThanOrEqualTo(Carbon::now('Asia/Jakarta'))) {
+                        $fail('Jadwal wawancara harus berada di masa depan (WIB).');
+                    }
+                },
+            ],
+            'interview_link' => ['required_if:status,interview', 'nullable', 'url', 'regex:/^https?:\\/\\//i', 'max:255'],
+            'interview_assistive_facilities' => ['nullable', 'string', 'max:2000'],
+            'offer_salary' => ['required_if:status,offered', 'nullable', 'string', 'max:255'],
+            'offer_benefits' => ['nullable', 'string', 'max:3000'],
+            'offer_start_date' => ['required_if:status,offered', 'nullable', 'date', 'after_or_equal:'.$todayWib],
+            'offer_facilities' => ['nullable', 'string', 'max:3000'],
+            'offer_notes' => ['nullable', 'string', 'max:3000'],
+            'rejection_feedback' => ['required_if:status,rejected', 'nullable', 'string', 'max:3000'],
+            'rejection_recommendation' => ['nullable', 'string', 'max:3000'],
+        ], [
+            'application_id.required' => 'Data lamaran tidak ditemukan. Muat ulang halaman dan coba kembali.',
+            'application_id.in' => 'Data lamaran tidak sesuai dengan kandidat yang dipilih.',
+            'status.required' => 'Pilih tindakan untuk lamaran ini.',
+            'status.in' => 'Tindakan yang dipilih tidak valid.',
+            'interview_method.required_if' => 'Metode wawancara wajib diisi.',
+            'interview_at.required_if' => 'Tanggal dan waktu wawancara wajib diisi.',
+            'interview_at.date_format' => 'Masukkan tanggal dan waktu wawancara yang valid.',
+            'interview_link.required_if' => 'Tautan meeting wajib diisi.',
+            'interview_link.url' => 'Masukkan tautan meeting yang valid.',
+            'interview_link.regex' => 'Tautan meeting harus menggunakan HTTP atau HTTPS.',
+            'offer_salary.required_if' => 'Gaji atau kompensasi wajib diisi.',
+            'offer_start_date.required_if' => 'Tanggal mulai kerja wajib diisi.',
+            'offer_start_date.after_or_equal' => 'Tanggal mulai kerja tidak boleh sebelum hari ini.',
+            'rejection_feedback.required_if' => 'Catatan penolakan wajib diisi agar kandidat menerima penjelasan.',
         ]);
 
         $updateData = ['status' => $validated['status']];
 
         if ($validated['status'] === 'interview') {
-            $updateData['interview_at'] = ! empty($validated['interview_at']) ? Carbon::parse($validated['interview_at']) : Carbon::now()->addDays(3);
-            $updateData['interview_method'] = $validated['interview_method'] ?? 'Online via Zoom Meeting (Tautan otomatis aktif 10 menit sebelum jadwal)';
-            $updateData['interview_link'] = 'https://zoom.us/j/9876543210';
+            $updateData['interview_at'] = Carbon::createFromFormat('Y-m-d\TH:i', $validated['interview_at'], 'Asia/Jakarta')->utc();
+            $updateData['interview_method'] = $validated['interview_method'];
+            $updateData['interview_link'] = $validated['interview_link'];
+            $updateData['interview_assistive_facilities'] = $validated['interview_assistive_facilities'] ?? null;
         } elseif ($validated['status'] === 'offered') {
-            $application->loadMissing('jobVacancy.company');
             $updateData['offer_status'] = 'offered';
-            $updateData['offer_salary'] = $application->offer_salary ?? ('Rp '.number_format($application->jobVacancy->salary_min ?? 6500000, 0, ',', '.').' bruto / bulan');
-            $updateData['offer_benefits'] = $application->offer_benefits ?? 'BPJS Kesehatan dan Ketenagakerjaan, serta tunjangan kerja inklusif.';
-            $updateData['offer_start_date'] = $application->offer_start_date ?? Carbon::now()->addDays(14);
-            $updateData['offer_facilities'] = $application->offer_facilities ?? 'Fasilitas aksesibilitas ramah disabilitas terkonfirmasi sesuai profil perusahaan.';
+            $updateData['offer_salary'] = $validated['offer_salary'];
+            $updateData['offer_benefits'] = $validated['offer_benefits'] ?? null;
+            $updateData['offer_start_date'] = $validated['offer_start_date'];
+            $updateData['offer_facilities'] = $validated['offer_facilities'] ?? null;
+            $updateData['offer_notes'] = $validated['offer_notes'] ?? null;
         } elseif ($validated['status'] === 'rejected') {
             $updateData['rejection_date'] = Carbon::now();
-            if (! empty($validated['rejection_feedback'])) {
-                $updateData['rejection_feedback'] = $validated['rejection_feedback'];
-            }
+            $updateData['rejection_feedback'] = $validated['rejection_feedback'];
+            $updateData['rejection_recommendation'] = $validated['rejection_recommendation'] ?? null;
         }
-
-        $application->update($updateData);
 
         $statusLabels = [
             'pending' => 'Menunggu Review',
-            'reviewed' => 'Menunggu Review',
+            'reviewed' => 'Lolos Review HR',
             'interview' => 'Wawancara',
             'offered' => 'Tawaran Kerja Dikirim',
             'accepted' => 'Diterima',
@@ -167,24 +211,51 @@ class HrdApplicantController extends Controller
 
         $label = $statusLabels[$validated['status']] ?? $validated['status'];
 
-        // Notify candidate about the status update
         $application->loadMissing(['user', 'jobVacancy.company']);
-        if ($application->user) {
-            $companyName = $application->jobVacancy->company->company_name ?? 'Perusahaan Mitra';
-            Notification::create([
-                'user_id' => $application->user->id,
-                'type' => 'status_updated',
-                'title' => "Status Lamaran: {$label}",
-                'message' => "Lamaran Anda untuk posisi {$application->jobVacancy->title} di {$companyName} telah diperbarui menjadi '{$label}'.",
-                'link' => route('kandidat.lamaran'),
-                'data' => [
-                    'application_id' => $application->id,
-                    'job_vacancy_id' => $application->job_vacancy_id,
-                    'status' => $validated['status'],
-                ],
-                'is_read' => false,
-            ]);
+        $notificationData = [
+            'application_id' => $application->id,
+            'job_vacancy_id' => $application->job_vacancy_id,
+            'status' => $validated['status'],
+        ];
+
+        if ($validated['status'] === 'interview') {
+            $notificationData['interview_at'] = $validated['interview_at'];
+            $notificationData['interview_method'] = $validated['interview_method'];
+            $notificationData['interview_link'] = $validated['interview_link'];
+            $notificationData['interview_assistive_facilities'] = $validated['interview_assistive_facilities'] ?? null;
+        } elseif ($validated['status'] === 'offered') {
+            $notificationData['offer_salary'] = $validated['offer_salary'];
+            $notificationData['offer_start_date'] = $validated['offer_start_date'];
+        } elseif ($validated['status'] === 'rejected') {
+            $notificationData['rejection_feedback'] = $validated['rejection_feedback'];
         }
+
+        DB::transaction(function () use ($application, $updateData, $notificationData, $label, $validated): void {
+            $application->update($updateData);
+
+            if ($application->user) {
+                $companyName = $application->jobVacancy->company->company_name ?? 'Perusahaan Mitra';
+                $message = "Lamaran Anda untuk posisi {$application->jobVacancy->title} di {$companyName} telah diperbarui menjadi '{$label}'.";
+
+                if ($validated['status'] === 'interview') {
+                    $message .= ' Jadwal: '.$application->formatted_interview_date.'. Metode: '.$validated['interview_method'].'. Tautan meeting: '.$validated['interview_link'];
+                } elseif ($validated['status'] === 'offered') {
+                    $message .= " Gaji: {$validated['offer_salary']}.";
+                } elseif ($validated['status'] === 'rejected') {
+                    $message .= ' Catatan: '.$validated['rejection_feedback'];
+                }
+
+                Notification::create([
+                    'user_id' => $application->user->id,
+                    'type' => 'status_updated',
+                    'title' => "Status Lamaran: {$label}",
+                    'message' => $message,
+                    'link' => route('kandidat.lamaran'),
+                    'data' => $notificationData,
+                    'is_read' => false,
+                ]);
+            }
+        });
 
         return redirect()->back()->with('success', "Status lamaran {$application->user->name} berhasil diperbarui menjadi '{$label}'.");
     }

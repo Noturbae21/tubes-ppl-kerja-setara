@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\CompanyProfile;
 use App\Models\JobApplication;
 use App\Models\JobVacancy;
+use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -171,37 +172,177 @@ class HrdPortalTest extends TestCase
 
     public function test_hrd_can_update_applicant_status(): void
     {
-        $vacancy = JobVacancy::firstOrCreate(
-            ['company_id' => $this->company->id, 'title' => 'Frontend Engineer'],
-            [
-                'description' => 'Deskripsi',
-                'location' => 'Jakarta',
-                'job_type' => 'Remote',
-                'category' => 'digital',
-                'accessibility_tags' => ['screen_reader'],
-                'is_active' => true,
-            ]
-        );
-
         $candidate = User::where('role', 'kandidat')->first();
-        $application = JobApplication::create([
-            'user_id' => $candidate->id,
-            'job_vacancy_id' => $vacancy->id,
-            'status' => 'pending',
-            'resume_name' => 'CV_Nadia.pdf',
-        ]);
+        $application = $this->createApplicationFor($candidate);
+        $scheduledAt = now('Asia/Jakarta')->addDays(2)->startOfHour();
+        $meetingLink = 'https://meet.google.com/abc-defg-hij';
 
         $response = $this->actingAs($this->hrdUser)->post(route('hrd.pelamar.updateStatus', $application), [
+            'application_id' => $application->id,
             'status' => 'interview',
-            'interview_method' => 'Online via Zoom Meeting',
-            'interview_at' => now()->addDays(2)->format('Y-m-d H:i:s'),
+            'interview_method' => 'Google Meet',
+            'interview_at' => $scheduledAt->format('Y-m-d\TH:i'),
+            'interview_link' => $meetingLink,
+            'interview_assistive_facilities' => 'Subtitle otomatis.',
         ]);
 
         $response->assertRedirect();
         $response->assertSessionHas('success');
 
         $application->refresh();
-        $this->assertEquals('interview', $application->status);
+        $this->assertSame('interview', $application->status);
+        $this->assertSame($meetingLink, $application->interview_link);
+        $this->assertSame('Google Meet', $application->interview_method);
+        $this->assertSame('Subtitle otomatis.', $application->interview_assistive_facilities);
+        $this->assertSame(
+            $scheduledAt->format('Y-m-d H:i'),
+            $application->interview_at->setTimezone('Asia/Jakarta')->format('Y-m-d H:i')
+        );
+
+        $notification = Notification::where('user_id', $candidate->id)->latest()->firstOrFail();
+        $this->assertSame($meetingLink, $notification->data['interview_link']);
+        $this->assertStringContainsString('Google Meet', $notification->message);
+        $this->assertStringContainsString($meetingLink, $notification->message);
+
+        $candidatePage = $this->actingAs($candidate)->get(route('kandidat.lamaran'));
+        $candidatePage->assertOk();
+        $candidatePage->assertSee('meet.google.com', false);
+        $candidatePage->assertSee($application->formatted_interview_date);
+    }
+
+    public function test_hrd_cannot_schedule_an_interview_without_a_future_time_and_meeting_link(): void
+    {
+        $candidate = User::where('role', 'kandidat')->first();
+        $application = $this->createApplicationFor($candidate);
+        $notificationCount = Notification::where('user_id', $candidate->id)->count();
+
+        $response = $this->actingAs($this->hrdUser)->post(route('hrd.pelamar.updateStatus', $application), [
+            'application_id' => $application->id,
+            'status' => 'interview',
+            'interview_at' => now('Asia/Jakarta')->subDay()->format('Y-m-d\TH:i'),
+            'interview_method' => 'Zoom Meeting',
+            'interview_link' => 'not-a-valid-meeting-link',
+        ]);
+
+        $response->assertSessionHasErrors(['interview_at', 'interview_link']);
+        $this->assertDatabaseHas('job_applications', [
+            'id' => $application->id,
+            'status' => 'pending',
+        ]);
+        $this->assertSame($notificationCount, Notification::where('user_id', $candidate->id)->count());
+    }
+
+    public function test_hrd_can_send_an_offer_with_the_entered_terms(): void
+    {
+        $candidate = User::where('role', 'kandidat')->first();
+        $application = $this->createApplicationFor($candidate);
+        $startDate = now()->addWeeks(2)->toDateString();
+
+        $response = $this->actingAs($this->hrdUser)->post(route('hrd.pelamar.updateStatus', $application), [
+            'application_id' => $application->id,
+            'status' => 'offered',
+            'offer_salary' => 'Rp 9.000.000 bruto / bulan',
+            'offer_benefits' => 'BPJS dan tunjangan internet.',
+            'offer_start_date' => $startDate,
+            'offer_facilities' => 'Jadwal kerja fleksibel.',
+            'offer_notes' => 'Silakan tinjau syarat penawaran.',
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('success');
+        $this->assertSame($startDate, $application->fresh()->offer_start_date->toDateString());
+        $this->assertDatabaseHas('job_applications', [
+            'id' => $application->id,
+            'status' => 'offered',
+            'offer_salary' => 'Rp 9.000.000 bruto / bulan',
+            'offer_benefits' => 'BPJS dan tunjangan internet.',
+            'offer_facilities' => 'Jadwal kerja fleksibel.',
+            'offer_notes' => 'Silakan tinjau syarat penawaran.',
+        ]);
+
+        $notification = Notification::where('user_id', $candidate->id)->latest()->firstOrFail();
+        $this->assertSame('offered', $notification->data['status']);
+        $this->assertSame('Rp 9.000.000 bruto / bulan', $notification->data['offer_salary']);
+
+        $candidatePage = $this->actingAs($candidate)->get(route('kandidat.lamaran'));
+        $candidatePage->assertSee('Rp 9.000.000 bruto');
+        $candidatePage->assertSee('Silakan tinjau syarat penawaran.');
+    }
+
+    public function test_hrd_must_include_feedback_when_rejecting_an_applicant(): void
+    {
+        $candidate = User::where('role', 'kandidat')->first();
+        $application = $this->createApplicationFor($candidate);
+
+        $response = $this->actingAs($this->hrdUser)->post(route('hrd.pelamar.updateStatus', $application), [
+            'application_id' => $application->id,
+            'status' => 'rejected',
+        ]);
+
+        $response->assertSessionHasErrors('rejection_feedback');
+        $this->assertDatabaseHas('job_applications', [
+            'id' => $application->id,
+            'status' => 'pending',
+        ]);
+        $this->assertDatabaseMissing('notifications', [
+            'user_id' => $candidate->id,
+            'title' => 'Status Lamaran: Ditolak',
+        ]);
+    }
+
+    public function test_hrd_can_reject_an_applicant_with_personalized_feedback(): void
+    {
+        $candidate = User::where('role', 'kandidat')->first();
+        $application = $this->createApplicationFor($candidate);
+
+        $response = $this->actingAs($this->hrdUser)->post(route('hrd.pelamar.updateStatus', $application), [
+            'application_id' => $application->id,
+            'status' => 'rejected',
+            'rejection_feedback' => 'Pengalaman belum sesuai dengan kebutuhan posisi.',
+            'rejection_recommendation' => 'Tambahkan contoh proyek kolaborasi pada portofolio.',
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('success');
+        $this->assertDatabaseHas('job_applications', [
+            'id' => $application->id,
+            'status' => 'rejected',
+            'rejection_feedback' => 'Pengalaman belum sesuai dengan kebutuhan posisi.',
+            'rejection_recommendation' => 'Tambahkan contoh proyek kolaborasi pada portofolio.',
+        ]);
+
+        $notification = Notification::where('user_id', $candidate->id)->latest()->firstOrFail();
+        $this->assertSame('rejected', $notification->data['status']);
+        $this->assertStringContainsString('Pengalaman belum sesuai dengan kebutuhan posisi.', $notification->message);
+
+        $candidatePage = $this->actingAs($candidate)->get(route('kandidat.lamaran'));
+        $candidatePage->assertSee('Pengalaman belum sesuai dengan kebutuhan posisi.');
+    }
+
+    public function test_hrd_can_confirm_accepting_an_applicant(): void
+    {
+        $candidate = User::where('role', 'kandidat')->first();
+        $application = $this->createApplicationFor($candidate);
+
+        $response = $this->actingAs($this->hrdUser)->post(route('hrd.pelamar.updateStatus', $application), [
+            'application_id' => $application->id,
+            'status' => 'accepted',
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('success');
+        $this->assertDatabaseHas('job_applications', [
+            'id' => $application->id,
+            'status' => 'accepted',
+        ]);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $candidate->id,
+            'title' => 'Status Lamaran: Diterima',
+        ]);
+
+        $candidatePage = $this->actingAs($candidate)->get(route('kandidat.lamaran'));
+        $candidatePage->assertSee('Diterima Perusahaan');
+        $candidatePage->assertDontSee('Lihat Surat Keputusan (SK)');
     }
 
     public function test_hrd_can_update_company_profile(): void
@@ -261,5 +402,26 @@ class HrdPortalTest extends TestCase
         $response = $this->actingAs($candidate)->get(route('hrd.dashboard'));
         $response->assertRedirect(route('home'));
         $response->assertSessionHas('error');
+    }
+
+    private function createApplicationFor(User $candidate): JobApplication
+    {
+        $vacancy = JobVacancy::create([
+            'company_id' => $this->company->id,
+            'title' => 'Application Workflow Test',
+            'description' => 'Test vacancy for applicant workflow.',
+            'location' => 'Jakarta',
+            'job_type' => 'Remote',
+            'category' => 'digital',
+            'accessibility_tags' => ['screen_reader'],
+            'is_active' => true,
+        ]);
+
+        return JobApplication::create([
+            'user_id' => $candidate->id,
+            'job_vacancy_id' => $vacancy->id,
+            'status' => 'pending',
+            'resume_name' => 'CV_Candidate.pdf',
+        ]);
     }
 }

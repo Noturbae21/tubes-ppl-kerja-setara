@@ -29,6 +29,7 @@ class User extends Authenticatable
         'skills',
         'avatar',
         'resume_file',
+        'application_documents',
         'portfolio_url',
         'linkedin_url',
     ];
@@ -45,6 +46,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'must_change_password' => 'boolean',
             'skills' => 'array',
+            'application_documents' => 'array',
         ];
     }
 
