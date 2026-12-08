@@ -12,16 +12,20 @@
         job_type: 'Full-Time',
         salary_estimate: '',
         required_skills_input: '',
-        tags: []
+        tags: [],
+        starts_at: '',
+        deadline: ''
     },
-    openEditModal(id, title, jobType, salary, tags, requiredSkillsInput) {
+    openEditModal(id, title, jobType, salary, tags, requiredSkillsInput, startsAt, deadline) {
         this.editData = {
             id: id,
             title: title,
             job_type: jobType,
             salary_estimate: salary,
             required_skills_input: requiredSkillsInput || '',
-            tags: Array.isArray(tags) ? [...tags] : []
+            tags: Array.isArray(tags) ? [...tags] : [],
+            starts_at: startsAt || '',
+            deadline: deadline || ''
         };
         this.editModalOpen = true;
     },
@@ -68,6 +72,17 @@
         </div>
     </div>
 
+    @if($errors->any())
+        <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
+            <p class="font-semibold">Periksa kembali data lowongan:</p>
+            <ul class="mt-1 list-inside list-disc">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <!-- Search Input Bar -->
     <div class="max-w-md">
         <form method="GET" action="{{ route('hrd.lowongan.index') }}" class="relative">
@@ -96,6 +111,10 @@
                class="pb-3 border-b-2 transition-colors {{ $tab === 'aktif' ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
                 Aktif ({{ $counts['aktif'] }})
             </a>
+            <a href="{{ route('hrd.lowongan.index', ['tab' => 'terjadwal', 'search' => $search]) }}"
+               class="pb-3 border-b-2 transition-colors {{ $tab === 'terjadwal' ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
+                Terjadwal ({{ $counts['terjadwal'] }})
+            </a>
             <a href="{{ route('hrd.lowongan.index', ['tab' => 'kedaluwarsa', 'search' => $search]) }}"
                class="pb-3 border-b-2 transition-colors {{ $tab === 'kedaluwarsa' ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
                 Kedaluwarsa ({{ $counts['kedaluwarsa'] }})
@@ -119,7 +138,8 @@
                     @forelse($vacancies as $v)
                         @php
                             $tags = (array) ($v->accessibility_tags ?? []);
-                            $isExpiredOrClosed = !$v->is_active || ($v->deadline && $v->deadline->isPast());
+                            $isScheduled = $v->is_active && $v->starts_at && $v->starts_at->isFuture();
+                            $isExpired = $v->deadline && $v->deadline->isPast();
                         @endphp
                         <tr class="hover:bg-slate-50/60 transition-colors">
                             <!-- Posisi Pekerjaan -->
@@ -150,15 +170,27 @@
 
                             <!-- Status -->
                             <td class="py-4 px-6">
-                                @if(! $isExpiredOrClosed)
-                                    <span class="font-bold text-blue-700 block">Aktif</span>
+                                @if(! $v->is_active)
+                                    <span class="font-bold text-slate-600 block">Tutup</span>
+                                    <span class="text-[11px] text-slate-400">Tidak ditayangkan</span>
+                                @elseif($isExpired)
+                                    <span class="font-bold text-slate-600 block">Kedaluwarsa</span>
                                     <span class="text-[11px] text-slate-400">
-                                        Hingga {{ $v->deadline ? $v->deadline->format('j M Y') : '31 Okt 2026' }}
+                                        Berakhir {{ $v->deadline->format('j M Y H:i') }}
+                                    </span>
+                                @elseif($isScheduled)
+                                    <span class="font-bold text-amber-700 block">Terjadwal</span>
+                                    <span class="text-[11px] text-slate-400">
+                                        Mulai {{ $v->starts_at->format('j M Y H:i') }}
+                                    </span>
+                                    <span class="block text-[11px] text-slate-400">
+                                        Hingga {{ $v->deadline ? $v->deadline->format('j M Y H:i') : 'Tanpa batas akhir' }}
                                     </span>
                                 @else
-                                    <span class="font-bold text-slate-600 block">Tutup</span>
+                                    <span class="font-bold text-blue-700 block">Aktif</span>
                                     <span class="text-[11px] text-slate-400">
-                                        Kedaluwarsa {{ $v->deadline ? $v->deadline->format('j M Y') : '30 Sep 2026' }}
+                                        {{ $v->starts_at ? 'Mulai '.$v->starts_at->format('j M Y H:i').' · ' : '' }}
+                                        Hingga {{ $v->deadline ? $v->deadline->format('j M Y H:i') : 'Tanpa batas akhir' }}
                                     </span>
                                 @endif
                             </td>
@@ -168,7 +200,7 @@
                                 <div class="flex items-center justify-center gap-3">
                                     <!-- 1. Edit (Pensil) -->
                                     <button type="button"
-                                            @click="openEditModal({{ $v->id }}, '{{ addslashes($v->title) }}', '{{ $v->job_type }}', '{{ addslashes($v->formatted_salary) }}', {{ json_encode($tags) }}, '{{ addslashes(implode(', ', (array) ($v->required_skills ?? []))) }}')"
+                                            @click="openEditModal({{ $v->id }}, '{{ addslashes($v->title) }}', '{{ $v->job_type }}', '{{ addslashes($v->formatted_salary) }}', {{ json_encode($tags) }}, '{{ addslashes(implode(', ', (array) ($v->required_skills ?? []))) }}', '{{ $v->starts_at?->format('Y-m-d\TH:i') ?? '' }}', '{{ $v->deadline?->format('Y-m-d\TH:i') ?? '' }}')"
                                             class="text-slate-400 hover:text-blue-700 transition-colors p-1"
                                             title="Edit Lowongan">
                                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -225,7 +257,7 @@
         <!-- Table Footer -->
         <div class="p-4 bg-slate-50/60 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-400 font-medium">
             <div>
-                Menampilkan {{ $vacancies->count() }} dari {{ $counts['semua'] }} lowongan · {{ $counts['aktif'] }} aktif, {{ $counts['kedaluwarsa'] }} kedaluwarsa
+                Menampilkan {{ $vacancies->count() }} dari {{ $counts['semua'] }} lowongan · {{ $counts['aktif'] }} aktif, {{ $counts['terjadwal'] }} terjadwal, {{ $counts['kedaluwarsa'] }} kedaluwarsa
             </div>
             <div>
                 5 Oktober 2026 · Data real-time
@@ -296,6 +328,25 @@
                                class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600">
                     </div>
                 </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Mulai aktif</label>
+                        <input type="datetime-local"
+                               name="starts_at"
+                               x-model="editData.starts_at"
+                               class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Berakhir / batas lamaran</label>
+                        <input type="datetime-local"
+                               name="deadline"
+                               x-model="editData.deadline"
+                               :min="editData.starts_at"
+                               class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                    </div>
+                </div>
+                <p class="text-[10px] text-slate-400">Untuk lowongan aktif, isi kedua tanggal. Draf boleh dikosongkan.</p>
 
                 <!-- Tag Keahlian / Skill Utama -->
                 <div>

@@ -66,6 +66,19 @@ class HrdFeatureTest extends TestCase
         $response->assertSee('Semua');
         $response->assertSee('Aktif');
         $response->assertSee('Kedaluwarsa');
+        $response->assertSee('Terjadwal');
+        $response->assertSee('name="starts_at"', false);
+        $response->assertSee('name="deadline"', false);
+    }
+
+    public function test_hrd_create_form_includes_publication_timeline_fields(): void
+    {
+        $response = $this->actingAs($this->hrUser)->get(route('hrd.lowongan.create'));
+
+        $response->assertOk()
+            ->assertSee('Jadwal Publikasi')
+            ->assertSee('name="starts_at"', false)
+            ->assertSee('name="deadline"', false);
     }
 
     public function test_hrd_can_create_and_publish_new_vacancy(): void
@@ -78,8 +91,8 @@ class HrdFeatureTest extends TestCase
             'description' => 'Menguji kompatibilitas software dengan standar WCAG 2.1.',
             'qualifications' => 'Memiliki pemahaman mendalam tentang assistive technology.',
             'accessibility_tags' => ['kursi_roda', 'screen_reader'],
-            'deadline' => '2026-11-30',
-            'is_active' => '1',
+            'starts_at' => now()->subMinute()->format('Y-m-d\TH:i'),
+            'deadline' => now()->addDays(30)->format('Y-m-d\TH:i'),
             'action' => 'publish',
         ];
 
@@ -97,6 +110,119 @@ class HrdFeatureTest extends TestCase
         // Verifikasi lowongan langsung tampil di pencarian publik kandidat
         $candidateResponse = $this->get('/');
         $candidateResponse->assertSee('Accessibility QA Specialist');
+    }
+
+    public function test_published_vacancy_is_available_only_during_its_configured_timeline(): void
+    {
+        $startsAt = now()->addHours(2)->startOfMinute();
+        $deadline = $startsAt->copy()->addHours(4);
+
+        $this->actingAs($this->hrUser)->post(route('hrd.lowongan.store'), [
+            'title' => 'Scheduled Accessibility Role',
+            'job_type' => 'Full-Time',
+            'location' => 'Jakarta',
+            'description' => 'Lowongan dengan periode tayang terjadwal.',
+            'starts_at' => $startsAt->format('Y-m-d\TH:i'),
+            'deadline' => $deadline->format('Y-m-d\TH:i'),
+            'action' => 'publish',
+        ])->assertRedirect(route('hrd.lowongan.index'));
+
+        $vacancy = $this->company->vacancies()->where('title', 'Scheduled Accessibility Role')->firstOrFail();
+        $this->assertSame($startsAt->toDateTimeString(), $vacancy->starts_at->toDateTimeString());
+        $this->assertSame($deadline->toDateTimeString(), $vacancy->deadline->toDateTimeString());
+
+        $managementResponse = $this->get(route('hrd.lowongan.index'));
+        $managementResponse->assertSee('Scheduled Accessibility Role')
+            ->assertSee('Terjadwal')
+            ->assertSee($startsAt->format('j M Y H:i'));
+
+        $vacancyUrl = route('kandidat.lowongan.show', $vacancy);
+        $homeUrl = route('kandidat.home', ['q' => 'Scheduled Accessibility Role']);
+
+        try {
+            $this->get($homeUrl)->assertDontSee($vacancyUrl);
+
+            $this->travelTo($startsAt->copy()->addMinute());
+            $this->get($homeUrl)->assertSee($vacancyUrl);
+
+            $this->travelTo($deadline->copy()->addMinute());
+            $this->get($homeUrl)->assertDontSee($vacancyUrl);
+
+            $candidate = User::where('role', 'kandidat')->firstOrFail();
+            $response = $this->actingAs($candidate)
+                ->from($vacancyUrl)
+                ->post(route('kandidat.lowongan.apply', $vacancy));
+
+            $response->assertRedirect($vacancyUrl)
+                ->assertSessionHas('error');
+            $this->assertDatabaseMissing('job_applications', [
+                'job_vacancy_id' => $vacancy->id,
+                'user_id' => $candidate->id,
+            ]);
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_publishing_requires_a_start_and_end_time(): void
+    {
+        $response = $this->actingAs($this->hrUser)->post(route('hrd.lowongan.store'), [
+            'title' => 'Missing Timeline Role',
+            'job_type' => 'Full-Time',
+            'location' => 'Jakarta',
+            'description' => 'Lowongan tanpa jadwal.',
+            'action' => 'publish',
+        ]);
+
+        $response->assertSessionHasErrors(['starts_at', 'deadline']);
+        $this->assertDatabaseMissing('job_vacancies', [
+            'company_id' => $this->company->id,
+            'title' => 'Missing Timeline Role',
+        ]);
+    }
+
+    public function test_publishing_rejects_an_end_time_before_the_start_time(): void
+    {
+        $startsAt = now()->addHours(2)->startOfMinute();
+
+        $response = $this->actingAs($this->hrUser)->post(route('hrd.lowongan.store'), [
+            'title' => 'Invalid Timeline Role',
+            'job_type' => 'Full-Time',
+            'location' => 'Jakarta',
+            'description' => 'Lowongan dengan batas akhir yang tidak valid.',
+            'starts_at' => $startsAt->format('Y-m-d\TH:i'),
+            'deadline' => $startsAt->copy()->subMinute()->format('Y-m-d\TH:i'),
+            'action' => 'publish',
+        ]);
+
+        $response->assertSessionHasErrors('deadline');
+        $this->assertDatabaseMissing('job_vacancies', [
+            'company_id' => $this->company->id,
+            'title' => 'Invalid Timeline Role',
+        ]);
+    }
+
+    public function test_edit_rejects_an_end_time_before_the_start_time_and_shows_the_error(): void
+    {
+        $vacancy = $this->company->vacancies()->firstOrFail();
+        $startsAt = now()->addHours(2)->startOfMinute();
+
+        $response = $this->actingAs($this->hrUser)
+            ->from(route('hrd.lowongan.index'))
+            ->followingRedirects()
+            ->put(route('hrd.lowongan.update', $vacancy), [
+                'title' => $vacancy->title,
+                'job_type' => $vacancy->job_type,
+                'starts_at' => $startsAt->format('Y-m-d\TH:i'),
+                'deadline' => $startsAt->copy()->subMinute()->format('Y-m-d\TH:i'),
+            ]);
+
+        $response->assertOk()
+            ->assertSee('Tanggal akhir harus setelah tanggal mulai.');
+        $this->assertDatabaseHas('job_vacancies', [
+            'id' => $vacancy->id,
+            'starts_at' => $vacancy->starts_at?->toDateTimeString(),
+        ]);
     }
 
     public function test_hrd_can_save_vacancy_as_draft(): void
@@ -123,18 +249,24 @@ class HrdFeatureTest extends TestCase
     public function test_hrd_can_edit_existing_vacancy(): void
     {
         $vacancy = $this->company->vacancies()->first();
+        $startsAt = now()->subMinute()->startOfMinute();
+        $deadline = now()->addDays(14)->startOfMinute();
 
         $response = $this->actingAs($this->hrUser)->put("/hrd/lowongan/{$vacancy->id}", [
             'title' => 'Senior UI/UX Inklusif Specialist',
             'job_type' => 'Hybrid',
             'salary_estimate' => 'Rp 12-18 juta / bulan',
             'accessibility_tags' => ['kursi_roda', 'bisindo', 'ruang_tenang'],
+            'starts_at' => $startsAt->format('Y-m-d\TH:i'),
+            'deadline' => $deadline->format('Y-m-d\TH:i'),
         ]);
 
         $response->assertRedirect('/hrd/lowongan');
         $this->assertDatabaseHas('job_vacancies', [
             'id' => $vacancy->id,
             'title' => 'Senior UI/UX Inklusif Specialist',
+            'starts_at' => $startsAt->toDateTimeString(),
+            'deadline' => $deadline->toDateTimeString(),
         ]);
     }
 
@@ -145,6 +277,29 @@ class HrdFeatureTest extends TestCase
         $response = $this->actingAs($this->hrUser)->post("/hrd/lowongan/{$vacancy->id}/toggle-status");
 
         $response->assertRedirect('/hrd/lowongan');
+        $this->assertDatabaseHas('job_vacancies', [
+            'id' => $vacancy->id,
+            'is_active' => false,
+        ]);
+    }
+
+    public function test_hrd_cannot_reactivate_a_draft_without_a_valid_timeline(): void
+    {
+        $vacancy = $this->company->vacancies()->create([
+            'title' => 'Draft Without Timeline',
+            'description' => 'Draf yang belum dijadwalkan.',
+            'location' => 'Jakarta',
+            'job_type' => 'Full-Time',
+            'category' => 'digital',
+            'is_active' => false,
+        ]);
+
+        $response = $this->actingAs($this->hrUser)
+            ->from(route('hrd.lowongan.index'))
+            ->post(route('hrd.lowongan.toggle-status', $vacancy));
+
+        $response->assertRedirect(route('hrd.lowongan.index'))
+            ->assertSessionHas('error');
         $this->assertDatabaseHas('job_vacancies', [
             'id' => $vacancy->id,
             'is_active' => false,

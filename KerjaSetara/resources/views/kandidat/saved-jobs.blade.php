@@ -24,15 +24,25 @@
 
                 <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
                     @foreach ($savedJobs as $savedJob)
-                        @php($vacancy = $savedJob->jobVacancy)
+                        @php
+                            $vacancy = $savedJob->jobVacancy;
+                            $isScheduled = $vacancy->is_active && $vacancy->starts_at && $vacancy->starts_at->isFuture();
+                            $isExpired = $vacancy->deadline && $vacancy->deadline->isPast();
+                            $statusLabel = ! $vacancy->is_active
+                                ? 'Ditutup'
+                                : ($isExpired ? 'Kedaluwarsa' : ($isScheduled ? 'Terjadwal' : 'Aktif'));
+                            $statusStyle = $statusLabel === 'Aktif'
+                                ? 'bg-emerald-50 text-emerald-800'
+                                : ($statusLabel === 'Terjadwal' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600');
+                        @endphp
                         <article class="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                             <div class="flex items-start justify-between gap-4">
                                 <div>
                                     <p class="text-sm font-semibold text-blue-800">{{ $vacancy->company->company_name ?? 'Mitra KerjaSetara' }}</p>
                                     <h2 class="mt-2 text-xl font-bold text-slate-900">{{ $vacancy->title }}</h2>
                                 </div>
-                                <span class="shrink-0 rounded-full px-3 py-1 text-xs font-semibold {{ $vacancy->is_active ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
-                                    {{ $vacancy->is_active ? 'Aktif' : 'Tidak aktif' }}
+                                <span class="shrink-0 rounded-full px-3 py-1 text-xs font-semibold {{ $statusStyle }}">
+                                    {{ $statusLabel }}
                                 </span>
                             </div>
 
@@ -44,6 +54,15 @@
                             <p class="mt-4 text-xs text-slate-500">
                                 Disimpan {{ $savedJob->created_at->translatedFormat('d M Y') }}
                             </p>
+                            @if ($isScheduled)
+                                <p class="mt-2 text-xs font-medium text-amber-700">
+                                    Lamaran dibuka {{ $vacancy->starts_at->format('d M Y H:i') }}
+                                </p>
+                            @elseif ($vacancy->deadline)
+                                <p class="mt-2 text-xs text-slate-500">
+                                    Batas lamaran {{ $vacancy->deadline->format('d M Y H:i') }}
+                                </p>
+                            @endif
 
                             <div class="mt-auto flex items-center gap-3 pt-6">
                                 <a href="{{ route('kandidat.lowongan.show', $vacancy->id) }}"

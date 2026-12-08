@@ -146,6 +146,39 @@
             </div>
         </div>
 
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">
+            <div>
+                <h3 class="text-sm font-bold text-slate-900">Jadwal Publikasi</h3>
+                <p class="mt-1 text-[11px] text-slate-500">Tentukan kapan lowongan mulai menerima lamaran dan kapan lowongan ditutup. Jadwal wajib diisi untuk publikasi; draf boleh tanpa jadwal.</p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div>
+                    <label for="starts_at" class="mb-1.5 block text-xs font-bold text-slate-700">Mulai aktif</label>
+                    <input id="starts_at"
+                           type="datetime-local"
+                           name="starts_at"
+                           value="{{ old('starts_at') }}"
+                           class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                    @error('starts_at')
+                        <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="deadline" class="mb-1.5 block text-xs font-bold text-slate-700">Berakhir / batas lamaran</label>
+                    <input id="deadline"
+                           type="datetime-local"
+                           name="deadline"
+                           value="{{ old('deadline') }}"
+                           class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                    @error('deadline')
+                        <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                    @enderror
+                </div>
+            </div>
+        </div>
+
         <!-- ══════════════════════════════════════════════════════════════════════
             CARD 2: DESKRIPSI & KUALIFIKASI
         ══════════════════════════════════════════════════════════════════════ -->

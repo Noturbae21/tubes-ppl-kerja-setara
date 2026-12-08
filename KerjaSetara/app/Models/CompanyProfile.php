@@ -61,7 +61,7 @@ class CompanyProfile extends Model
 
     public function activeVacancies(): HasMany
     {
-        return $this->hasMany(JobVacancy::class, 'company_id')->where('is_active', true);
+        return $this->hasMany(JobVacancy::class, 'company_id')->active();
     }
 
     // ─── Accessors & Helpers ──────────────────────────────────────────────

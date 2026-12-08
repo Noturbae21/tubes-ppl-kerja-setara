@@ -105,7 +105,15 @@
 
                         <!-- Primary CTA "Lamar Pekerjaan Sekarang" Button -->
                         @auth
-                            @if($hasApplied)
+                            @if(! $isVacancyAvailable)
+                                <div class="flex-1 lg:flex-initial rounded-2xl border border-slate-200 bg-slate-100 px-5 py-3.5 text-center text-sm font-bold text-slate-600">
+                                    @if($vacancy->starts_at && $vacancy->starts_at->isFuture())
+                                        Lamaran dibuka {{ $vacancy->starts_at->format('j M Y H:i') }}
+                                    @else
+                                        Masa penerimaan lamaran telah berakhir
+                                    @endif
+                                </div>
+                            @elseif($hasApplied)
                                 <div class="flex-1 lg:flex-initial px-5 py-3.5 rounded-2xl bg-emerald-50 text-emerald-800 border border-emerald-300 font-bold text-sm flex items-center justify-center gap-2">
                                     <svg class="w-5 h-5 text-emerald-600" fill="currentColor" viewBox="0 0 20 20">
                                         <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
@@ -123,18 +131,24 @@
                                 </button>
                             @endif
                         @else
-                            <a href="{{ route('login') }}"
-                               class="flex-1 lg:flex-initial px-7 py-3.5 bg-blue-900 hover:bg-blue-800 active:bg-blue-950 text-white font-extrabold text-sm rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2.5 focus-visible:ring-3 focus-visible:ring-blue-500 focus-visible:outline-none">
-                                <span>Masuk untuk Melamar</span>
-                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                                </svg>
-                            </a>
+                            @if($isVacancyAvailable)
+                                <a href="{{ route('login') }}"
+                                   class="flex-1 lg:flex-initial px-7 py-3.5 bg-blue-900 hover:bg-blue-800 active:bg-blue-950 text-white font-extrabold text-sm rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2.5 focus-visible:ring-3 focus-visible:ring-blue-500 focus-visible:outline-none">
+                                    <span>Masuk untuk Melamar</span>
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                                    </svg>
+                                </a>
+                            @else
+                                <div class="flex-1 lg:flex-initial rounded-2xl border border-slate-200 bg-slate-100 px-5 py-3.5 text-center text-sm font-bold text-slate-600">
+                                    Lowongan belum tersedia
+                                </div>
+                            @endif
                         @endauth
                     </div>
 
                     <span class="text-xs text-slate-400 font-medium hidden lg:block">
-                        Ditutup: {{ $vacancy->deadline ? $vacancy->deadline->isoFormat('D MMMM Y') : '14 hari lagi' }}
+                        {{ $vacancy->deadline ? 'Ditutup: '.$vacancy->deadline->isoFormat('D MMMM Y, HH:mm') : 'Tidak ada batas akhir' }}
                     </span>
                 </div>
 
@@ -451,7 +465,15 @@
                         <!-- CTA button inside Matching Card -->
                         <div class="mt-6 pt-4 border-t border-slate-100">
                             @auth
-                                @if($hasApplied)
+                                @if(! $isVacancyAvailable)
+                                    <p class="rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-center text-xs font-semibold text-slate-600">
+                                        @if($vacancy->starts_at && $vacancy->starts_at->isFuture())
+                                            Lamaran dibuka {{ $vacancy->starts_at->format('j M Y H:i') }}
+                                        @else
+                                            Masa penerimaan lamaran telah berakhir
+                                        @endif
+                                    </p>
+                                @elseif($hasApplied)
                                     <div class="w-full py-3 bg-emerald-50 text-emerald-800 font-bold text-xs rounded-xl border border-emerald-200 text-center">
                                         Lamaran Sudah Terkirim
                                     </div>
@@ -466,13 +488,19 @@
                                     </button>
                                 @endif
                             @else
-                                <a href="{{ route('login') }}"
-                                   class="w-full py-3.5 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-sm rounded-xl shadow-md transition-all flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none text-center">
-                                    <span>Masuk untuk Melamar</span>
-                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                                    </svg>
-                                </a>
+                                @if($isVacancyAvailable)
+                                    <a href="{{ route('login') }}"
+                                       class="w-full py-3.5 bg-blue-900 hover:bg-blue-800 text-white font-extrabold text-sm rounded-xl shadow-md transition-all flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none text-center">
+                                        <span>Masuk untuk Melamar</span>
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                                        </svg>
+                                    </a>
+                                @else
+                                    <p class="rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-center text-xs font-semibold text-slate-600">
+                                        Lowongan belum tersedia
+                                    </p>
+                                @endif
                             @endauth
                         </div>
 

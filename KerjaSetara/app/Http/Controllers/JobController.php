@@ -60,6 +60,7 @@ class JobController extends Controller
         // Check bookmark & application status
         $hasApplied = $user ? $user->hasAppliedTo($vacancy->id) : false;
         $isSaved = $user ? $user->hasSaved($vacancy->id) : false;
+        $isVacancyAvailable = JobVacancy::active()->whereKey($vacancy->id)->exists();
 
         $existingApplication = $hasApplied
             ? $user->applications()->where('job_vacancy_id', $vacancy->id)->first()
@@ -94,6 +95,7 @@ class JobController extends Controller
             'hasAccessibilityPreferences',
             'hasApplied',
             'isSaved',
+            'isVacancyAvailable',
             'existingApplication',
             'relatedVacancies',
             'candidateDocuments',

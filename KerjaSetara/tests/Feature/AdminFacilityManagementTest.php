@@ -408,6 +408,8 @@ class AdminFacilityManagementTest extends TestCase
             'location' => 'Jakarta',
             'description' => 'Deskripsi pekerjaan',
             'accessibility_tags' => [(string) $activeFacility->id, (string) $inactiveFacility->id],
+            'starts_at' => now()->subMinute()->format('Y-m-d\TH:i'),
+            'deadline' => now()->addDays(30)->format('Y-m-d\TH:i'),
             'action' => 'publish',
         ]);
 

@@ -28,7 +28,14 @@ class HrdVacancyController extends Controller
 
         $counts = [
             'semua' => (clone $baseQuery)->count(),
-            'aktif' => (clone $baseQuery)->where('is_active', true)->count(),
+            'aktif' => (clone $baseQuery)->active()->count(),
+            'terjadwal' => (clone $baseQuery)
+                ->where('is_active', true)
+                ->where('starts_at', '>', now())
+                ->where(function ($query) {
+                    $query->whereNull('deadline')->orWhere('deadline', '>=', now());
+                })
+                ->count(),
             'kedaluwarsa' => (clone $baseQuery)->where(function ($q) {
                 $q->where('is_active', false)
                     ->orWhere(function ($sq) {
@@ -44,7 +51,13 @@ class HrdVacancyController extends Controller
         }
 
         if ($tab === 'aktif') {
-            $vacanciesQuery->where('is_active', true);
+            $vacanciesQuery->active();
+        } elseif ($tab === 'terjadwal') {
+            $vacanciesQuery->where('is_active', true)
+                ->where('starts_at', '>', now())
+                ->where(function ($query) {
+                    $query->whereNull('deadline')->orWhere('deadline', '>=', now());
+                });
         } elseif ($tab === 'kedaluwarsa') {
             $vacanciesQuery->where(function ($q) {
                 $q->where('is_active', false)
@@ -94,12 +107,12 @@ class HrdVacancyController extends Controller
             'required_skills.*' => ['string', 'max:80'],
             'accessibility_tags' => ['nullable', 'array'],
             'accessibility_tags.*' => ['string'],
-            'deadline' => ['nullable', 'date'],
-            'is_active' => ['nullable', 'boolean'],
-            'action' => ['nullable', 'string', 'in:draft,publish'],
+            'starts_at' => ['nullable', 'date', 'required_if:action,publish'],
+            'deadline' => ['nullable', 'date', 'required_if:action,publish', 'after:starts_at'],
+            'action' => ['required', 'string', 'in:draft,publish'],
         ]);
 
-        $isActive = ($request->input('action') === 'draft') ? false : $request->boolean('is_active', true);
+        $isActive = $validated['action'] === 'publish';
 
         // Parsing salary estimate jika diinput teks seperti "Rp 8-12 juta / bulan"
         $salaryMin = $validated['salary_min'] ?? null;
@@ -146,7 +159,8 @@ class HrdVacancyController extends Controller
             'salary_min' => $salaryMin,
             'salary_max' => $salaryMax,
             'is_active' => $isActive,
-            'deadline' => ! empty($validated['deadline']) ? Carbon::parse($validated['deadline']) : Carbon::now()->addDays(30),
+            'starts_at' => ! empty($validated['starts_at']) ? Carbon::parse($validated['starts_at']) : null,
+            'deadline' => ! empty($validated['deadline']) ? Carbon::parse($validated['deadline']) : null,
         ]);
 
         // Sync active facilities to relational pivot table
@@ -182,9 +196,13 @@ class HrdVacancyController extends Controller
             ]
         );
 
-        $message = $isActive
-            ? "Lowongan '{$vacancy->title}' berhasil dipublikasikan dan kini dapat dilamar oleh kandidat!"
-            : "Draf lowongan '{$vacancy->title}' berhasil disimpan.";
+        if (! $isActive) {
+            $message = "Draf lowongan '{$vacancy->title}' berhasil disimpan.";
+        } elseif ($vacancy->starts_at->isFuture()) {
+            $message = "Lowongan '{$vacancy->title}' berhasil dijadwalkan mulai ".$vacancy->starts_at->format('j M Y H:i').'.';
+        } else {
+            $message = "Lowongan '{$vacancy->title}' berhasil dipublikasikan dan kini dapat dilamar oleh kandidat!";
+        }
 
         return redirect()->route('hrd.lowongan.index')->with('success', $message);
     }
@@ -221,7 +239,9 @@ class HrdVacancyController extends Controller
             'attached_facilities' => $attachedFacilityIds,
             'allowed_facilities' => $allowedFacilities,
             'is_active' => $vacancy->is_active,
-            'deadline' => $vacancy->deadline ? $vacancy->deadline->format('Y-m-d') : null,
+            'starts_at' => $vacancy->starts_at?->format('Y-m-d\TH:i')
+                ?? $vacancy->created_at?->format('Y-m-d\TH:i'),
+            'deadline' => $vacancy->deadline?->format('Y-m-d\TH:i'),
         ]);
     }
 
@@ -232,6 +252,9 @@ class HrdVacancyController extends Controller
     {
         $this->authorizeCompanyVacancy($vacancy);
 
+        $timelineRequired = $vacancy->is_active
+            && ($request->exists('starts_at') || $request->exists('deadline'));
+
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'job_type' => ['required', 'string', 'max:50'],
@@ -241,12 +264,33 @@ class HrdVacancyController extends Controller
             'required_skills.*' => ['string', 'max:80'],
             'accessibility_tags' => ['nullable', 'array'],
             'accessibility_tags.*' => ['string'],
+            'starts_at' => [$timelineRequired ? 'required' : 'sometimes', 'nullable', 'date'],
+            'deadline' => [$timelineRequired ? 'required' : 'sometimes', 'nullable', 'date'],
         ]);
 
         $updateData = [
             'title' => $validated['title'],
             'job_type' => $validated['job_type'],
         ];
+
+        if (array_key_exists('starts_at', $validated)) {
+            $updateData['starts_at'] = ! empty($validated['starts_at'])
+                ? Carbon::parse($validated['starts_at'])
+                : null;
+        }
+
+        if (array_key_exists('deadline', $validated)) {
+            $updateData['deadline'] = ! empty($validated['deadline'])
+                ? Carbon::parse($validated['deadline'])
+                : null;
+        }
+
+        if (! empty($validated['starts_at']) && ! empty($validated['deadline'])
+            && Carbon::parse($validated['deadline'])->lessThanOrEqualTo(Carbon::parse($validated['starts_at']))) {
+            return back()
+                ->withErrors(['deadline' => 'Tanggal akhir harus setelah tanggal mulai.'])
+                ->withInput();
+        }
 
         if ($request->has('required_skills_input')) {
             $updateData['required_skills'] = array_values(array_filter(array_map(
@@ -306,6 +350,14 @@ class HrdVacancyController extends Controller
     public function toggleStatus(Request $request, JobVacancy $vacancy)
     {
         $this->authorizeCompanyVacancy($vacancy);
+
+        if (! $vacancy->is_active
+            && (! $vacancy->starts_at
+                || ! $vacancy->deadline
+                || $vacancy->deadline->lessThanOrEqualTo(now())
+                || $vacancy->deadline->lessThanOrEqualTo($vacancy->starts_at))) {
+            return back()->with('error', 'Atur jadwal mulai dan akhir melalui Edit Lowongan sebelum mengaktifkannya.');
+        }
 
         $newStatus = ! $vacancy->is_active;
         $vacancy->update(['is_active' => $newStatus]);

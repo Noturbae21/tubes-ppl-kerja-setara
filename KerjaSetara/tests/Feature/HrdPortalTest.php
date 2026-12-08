@@ -124,6 +124,8 @@ class HrdPortalTest extends TestCase
             'salary_estimate' => 'Rp 8-12 juta / bulan',
             'description' => 'Memastikan kualitas platform inklusif.',
             'accessibility_tags' => ['screen_reader', 'kursi_roda'],
+            'starts_at' => now()->subMinute()->format('Y-m-d\TH:i'),
+            'deadline' => now()->addDays(30)->format('Y-m-d\TH:i'),
             'action' => 'publish',
         ]);
 

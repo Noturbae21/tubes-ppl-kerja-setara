@@ -25,6 +25,7 @@ class JobVacancy extends Model
         'salary_min',
         'salary_max',
         'is_active',
+        'starts_at',
         'deadline',
     ];
 
@@ -34,6 +35,7 @@ class JobVacancy extends Model
         'is_active' => 'boolean',
         'salary_min' => 'decimal:2',
         'salary_max' => 'decimal:2',
+        'starts_at' => 'datetime',
         'deadline' => 'datetime',
     ];
 
@@ -60,7 +62,13 @@ class JobVacancy extends Model
     // Scopes
     public function scopeActive($query)
     {
-        return $query->where('is_active', true);
+        return $query->where('is_active', true)
+            ->where(function ($query) {
+                $query->whereNull('starts_at')->orWhere('starts_at', '<=', now());
+            })
+            ->where(function ($query) {
+                $query->whereNull('deadline')->orWhere('deadline', '>=', now());
+            });
     }
 
     public function scopeByCategory($query, string $category)

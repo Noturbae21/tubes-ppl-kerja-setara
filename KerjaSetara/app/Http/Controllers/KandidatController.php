@@ -247,6 +247,11 @@ class KandidatController extends Controller
 
         $user = Auth::user();
 
+        if (! JobVacancy::active()->whereKey($vacancy->id)->exists()) {
+            return redirect()->back()
+                ->with('error', 'Lowongan ini belum aktif atau masa penerimaannya telah berakhir.');
+        }
+
         // Check if already applied
         if ($user->hasAppliedTo($vacancy->id)) {
             return redirect()->back()
