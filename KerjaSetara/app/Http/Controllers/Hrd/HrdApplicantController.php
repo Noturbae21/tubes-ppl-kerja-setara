@@ -116,6 +116,14 @@ class HrdApplicantController extends Controller
             'resume_url' => $hasResume ? asset('storage/'.$resumePath) : '#',
             'portfolio_url' => $application->portfolio_url ?? $user->portfolio_url ?? '#',
             'accessibility_notes' => $application->accessibility_notes ?: ($user->accessibility_notes ?: 'Tidak ada catatan khusus.'),
+            'profile' => [
+                'email' => $user->email,
+                'phone' => $user->phone,
+                'city' => $user->city,
+                'bio' => $user->bio,
+                'skills' => $candidateSkills,
+                'linkedin_url' => $user->linkedin_url,
+            ],
             'experience' => [
                 'role' => $user->headline ?? 'Kandidat',
                 'period' => $user->city ?? 'Indonesia',

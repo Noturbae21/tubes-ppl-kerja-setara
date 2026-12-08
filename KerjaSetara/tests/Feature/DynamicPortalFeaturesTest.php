@@ -137,7 +137,17 @@ class DynamicPortalFeaturesTest extends TestCase
             'is_active' => true,
         ]);
 
-        $kandidat = User::factory()->create(['name' => 'Siti Talenta', 'role' => 'kandidat', 'status' => 'active']);
+        $kandidat = User::factory()->create([
+            'name' => 'Siti Talenta',
+            'full_name' => 'Siti Talenta',
+            'role' => 'kandidat',
+            'status' => 'active',
+            'phone' => '+62 812 3456 7890',
+            'city' => 'Bandung',
+            'bio' => 'Desainer produk dengan pengalaman membuat layanan digital aksesibel.',
+            'skills' => ['Figma', 'UI/UX Design', 'Accessibility'],
+            'linkedin_url' => 'https://linkedin.com/in/siti-talenta',
+        ]);
         $resumePath = 'resumes/siti-cv.pdf';
         Storage::disk('public')->put($resumePath, '%PDF-1.4 Siti CV');
         $kandidat->forceFill([
@@ -175,7 +185,17 @@ class DynamicPortalFeaturesTest extends TestCase
         $this->assertSame($resumePath, $application->resume_document_path);
 
         $hrdModal = $this->actingAs($hrd)->getJson(route('hrd.pelamar.show', $application));
-        $hrdModal->assertOk()->assertJsonPath('resume_url', asset('storage/'.$resumePath));
+        $hrdModal->assertOk()
+            ->assertJsonPath('resume_url', asset('storage/'.$resumePath))
+            ->assertJsonPath('profile.email', $kandidat->email)
+            ->assertJsonPath('profile.phone', '+62 812 3456 7890')
+            ->assertJsonPath('profile.city', 'Bandung')
+            ->assertJsonPath('profile.bio', 'Desainer produk dengan pengalaman membuat layanan digital aksesibel.')
+            ->assertJsonPath('profile.skills.0', 'Figma')
+            ->assertJsonPath('profile.linkedin_url', 'https://linkedin.com/in/siti-talenta');
+
+        $hrdApplicantsPage = $this->actingAs($hrd)->get(route('hrd.pelamar.index'));
+        $hrdApplicantsPage->assertOk()->assertSee('Profil Kandidat');
 
         $this->assertEquals(1, $hrd->unreadNotificationsCount());
         $hrdNotif = Notification::where('user_id', $hrd->id)->first();
@@ -264,6 +284,47 @@ class DynamicPortalFeaturesTest extends TestCase
             'user_id' => $candidate->id,
             'job_vacancy_id' => $vacancy->id,
         ]);
+    }
+
+    public function test_hrd_cannot_view_candidate_profile_for_another_company_application(): void
+    {
+        $owner = User::factory()->create(['role' => 'hrd', 'status' => 'active']);
+        $company = CompanyProfile::create([
+            'user_id' => $owner->id,
+            'company_name' => 'PT Inklusi Jaya',
+            'industry' => 'IT',
+            'location' => 'Jakarta',
+            'description' => 'Inklusif',
+        ]);
+        $vacancy = JobVacancy::create([
+            'company_id' => $company->id,
+            'title' => 'Product Designer',
+            'description' => 'Desain produk aksesibel',
+            'location' => 'Jakarta',
+            'job_type' => 'hybrid',
+            'category' => 'digital',
+            'is_active' => true,
+        ]);
+        $candidate = User::factory()->create(['role' => 'kandidat', 'status' => 'active']);
+        $application = JobApplication::create([
+            'user_id' => $candidate->id,
+            'job_vacancy_id' => $vacancy->id,
+            'resume_name' => 'Candidate CV.pdf',
+            'consent_agreement' => true,
+            'status' => 'pending',
+        ]);
+        $otherCompanyHrd = User::factory()->create(['role' => 'hrd', 'status' => 'active']);
+        CompanyProfile::create([
+            'user_id' => $otherCompanyHrd->id,
+            'company_name' => 'PT Perusahaan Lain',
+            'industry' => 'IT',
+            'location' => 'Bandung',
+            'description' => 'Perusahaan lain',
+        ]);
+
+        $response = $this->actingAs($otherCompanyHrd)->getJson(route('hrd.pelamar.show', $application));
+
+        $response->assertForbidden();
     }
 
     public function test_transparent_weighted_matching_engine_60_accessibility_40_skills(): void

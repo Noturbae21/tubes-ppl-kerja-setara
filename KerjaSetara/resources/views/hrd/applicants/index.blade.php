@@ -9,6 +9,9 @@
 <div class="py-6 space-y-6" x-data="{
     // Modal Evaluasi State
     modalOpen: false,
+    modalError: '',
+    activeApplicantTab: 'evaluation',
+    avatarFailed: false,
     decisionOpen: @js($errors->any() && old('_form') === 'status'),
     decisionStatus: @js(old('status', 'pending')),
     decisionApplicationId: @js(old('application_id', '')),
@@ -75,6 +78,14 @@
         resume_url: '#',
         portfolio_url: '#',
         accessibility_notes: '',
+        profile: {
+            email: '',
+            phone: '',
+            city: '',
+            bio: '',
+            skills: [],
+            linkedin_url: null
+        },
         experience: {
             role: '',
             period: '',
@@ -84,13 +95,25 @@
         matching_features: []
     },
     openEvaluationModal(appId) {
-        fetch('{{ url('hrd/pelamar') }}/' + appId)
-            .then(res => res.json())
+        this.modalError = '';
+        this.avatarFailed = false;
+        fetch('{{ url('hrd/pelamar') }}/' + appId, {
+            headers: { Accept: 'application/json' }
+        })
+            .then(res => {
+                if (!res.ok) {
+                    throw new Error('Applicant details request failed.');
+                }
+
+                return res.json();
+            })
             .then(data => {
                 this.evalData = data;
+                this.activeApplicantTab = 'evaluation';
                 this.modalOpen = true;
             })
             .catch(() => {
+                this.modalError = 'Profil kandidat tidak dapat dimuat. Silakan coba lagi.';
                 this.modalOpen = true;
             });
     }
@@ -516,7 +539,7 @@
          x-transition:leave-end="opacity-0">
 
         <div @click.away="modalOpen = false"
-             class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl border border-slate-100 relative">
+             class="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-7 shadow-2xl border border-slate-100 relative">
 
             <!-- Close [x] -->
             <button @click="modalOpen = false" class="absolute top-6 right-6 text-slate-400 hover:text-slate-600">
@@ -527,17 +550,26 @@
 
             <!-- Header Modal -->
             <div>
-                <h3 class="text-lg font-black text-slate-900 tracking-tight">Evaluasi Kandidat & MatchingEngine</h3>
-                <p class="text-xs text-slate-500 mt-0.5">Detail profil dan tingkat kesesuaian aksesibilitas pelamar.</p>
+                <h3 class="text-lg font-black text-slate-900 tracking-tight">Profil Kandidat & Evaluasi</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Lihat profil, berkas lamaran, dan kecocokan kandidat.</p>
             </div>
 
+            <div x-show="modalError"
+                 x-cloak
+                 class="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-800"
+                 role="alert"
+                 x-text="modalError"></div>
+
             <!-- Candidate Identity Card with CV & Portfolio -->
-            <div class="mt-4 p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div x-show="!modalError" class="mt-4 p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div class="flex items-center gap-3">
-                    <template x-if="evalData.avatar_url">
-                        <img :src="evalData.avatar_url" :alt="evalData.name" class="w-11 h-11 rounded-full object-cover border border-slate-200 flex-shrink-0">
+                    <template x-if="evalData.avatar_url && !avatarFailed">
+                        <img :src="evalData.avatar_url"
+                             :alt="evalData.name"
+                             x-on:error="avatarFailed = true"
+                             class="w-11 h-11 rounded-full object-cover border border-slate-200 flex-shrink-0">
                     </template>
-                    <template x-if="!evalData.avatar_url">
+                    <template x-if="!evalData.avatar_url || avatarFailed">
                         <div class="w-11 h-11 rounded-full bg-blue-100 text-blue-800 font-black text-sm flex items-center justify-center flex-shrink-0"
                              x-text="evalData.initials">
                         </div>
@@ -552,17 +584,10 @@
                 </div>
 
                 <div class="flex items-center gap-2">
-                    <a :href="evalData.resume_url"
+                    <a x-show="evalData.portfolio_url && evalData.portfolio_url !== '#'"
+                       :href="evalData.portfolio_url"
                        target="_blank"
-                       class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-sm transition-colors">
-                        <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-                        </svg>
-                        <span>Unduh CV.pdf</span>
-                    </a>
-
-                    <a :href="evalData.portfolio_url"
-                       target="_blank"
+                       rel="noopener"
                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-sm transition-colors">
                         <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
@@ -572,37 +597,104 @@
                 </div>
             </div>
 
-            <!-- Two-Column Grid: Detail & MatchingEngine Gauge -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-
-                <!-- Left Column: Catatan Aksesibilitas & Ringkasan Pengalaman -->
-                <div class="space-y-4">
-                    <!-- Catatan Aksesibilitas -->
-                    <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
-                        <span class="text-xs font-bold text-slate-800 block mb-1">Catatan Aksesibilitas Kandidat</span>
-                        <p class="text-xs text-slate-600 leading-relaxed" x-text="evalData.accessibility_notes"></p>
-                    </div>
-
-                    <!-- Ringkasan Pengalaman Kerja & Skill Profil -->
-                    <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm space-y-2">
-                        <span class="text-xs font-bold text-slate-800 block">Profil & Keahlian Kandidat</span>
-                        <div>
-                            <span class="text-xs font-bold text-slate-900 block" x-text="evalData.experience?.role"></span>
-                            <span class="text-[10px] text-slate-400 block" x-text="evalData.experience?.period"></span>
-                        </div>
-                        <p class="text-[11px] text-slate-600 leading-relaxed" x-text="evalData.experience?.description"></p>
-                        <div class="flex flex-wrap gap-1.5 pt-1">
-                            <template x-for="skill in evalData.experience?.skills ?? []" :key="skill">
-                                <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-100" x-text="skill"></span>
-                            </template>
-                            <template x-if="(evalData.experience?.skills ?? []).length === 0">
-                                <span class="text-[11px] text-slate-400 italic">Kandidat belum menambahkan tag skill di profil.</span>
-                            </template>
-                        </div>
-                    </div>
+            <div x-show="!modalError" class="mt-5">
+                <div class="flex gap-2 border-b border-slate-200" role="tablist" aria-label="Detail kandidat">
+                    <button type="button"
+                            role="tab"
+                            :aria-selected="activeApplicantTab === 'profile'"
+                            @click="activeApplicantTab = 'profile'"
+                            :class="activeApplicantTab === 'profile' ? 'border-blue-700 text-blue-800' : 'border-transparent text-slate-500 hover:text-slate-800'"
+                            class="border-b-2 px-4 py-2.5 text-xs font-bold transition-colors">
+                        Profil Kandidat
+                    </button>
+                    <button type="button"
+                            role="tab"
+                            :aria-selected="activeApplicantTab === 'evaluation'"
+                            @click="activeApplicantTab = 'evaluation'"
+                            :class="activeApplicantTab === 'evaluation' ? 'border-blue-700 text-blue-800' : 'border-transparent text-slate-500 hover:text-slate-800'"
+                            class="border-b-2 px-4 py-2.5 text-xs font-bold transition-colors">
+                        Evaluasi & Matching
+                    </button>
                 </div>
 
-                <!-- Right Column: Transparent MatchingEngine Progress & Breakdown -->
+                <section x-show="activeApplicantTab === 'profile'" role="tabpanel" class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
+                    <div class="space-y-4">
+                        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+                            <h4 class="text-xs font-bold text-slate-800">Informasi Profil</h4>
+                            <dl class="mt-3 space-y-3 text-xs">
+                                <div>
+                                    <dt class="font-semibold text-slate-500">Email</dt>
+                                    <dd class="mt-0.5 break-all text-slate-800" x-text="evalData.profile?.email || 'Belum diisi'"></dd>
+                                </div>
+                                <div>
+                                    <dt class="font-semibold text-slate-500">Telepon</dt>
+                                    <dd class="mt-0.5 text-slate-800" x-text="evalData.profile?.phone || 'Belum diisi'"></dd>
+                                </div>
+                                <div>
+                                    <dt class="font-semibold text-slate-500">Domisili</dt>
+                                    <dd class="mt-0.5 text-slate-800" x-text="evalData.profile?.city || 'Belum diisi'"></dd>
+                                </div>
+                            </dl>
+                        </div>
+
+                        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+                            <h4 class="text-xs font-bold text-slate-800">Keahlian</h4>
+                            <div class="mt-3 flex flex-wrap gap-1.5">
+                                <template x-for="skill in evalData.profile?.skills ?? []" :key="skill">
+                                    <span class="rounded-lg border border-blue-100 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800" x-text="skill"></span>
+                                </template>
+                                <template x-if="(evalData.profile?.skills ?? []).length === 0">
+                                    <span class="text-xs italic text-slate-400">Kandidat belum menambahkan keahlian.</span>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+                            <h4 class="text-xs font-bold text-slate-800">Tentang Kandidat</h4>
+                            <p class="mt-2 whitespace-pre-line text-xs leading-relaxed text-slate-600"
+                               x-text="evalData.profile?.bio || 'Kandidat belum menambahkan bio profil.'"></p>
+                            <template x-if="evalData.profile?.linkedin_url">
+                                <a :href="evalData.profile.linkedin_url"
+                                   target="_blank"
+                                   rel="noopener"
+                                   class="mt-3 inline-flex text-xs font-semibold text-blue-700 hover:underline">
+                                    Buka LinkedIn
+                                </a>
+                            </template>
+                        </div>
+
+                        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+                            <h4 class="text-xs font-bold text-slate-800">Berkas yang Dikirim</h4>
+                            <p class="mt-2 break-all text-xs text-slate-600" x-text="evalData.resume_name"></p>
+                            <div x-show="evalData.resume_url !== '#'" class="mt-3 flex flex-wrap gap-2">
+                                <a :href="evalData.resume_url"
+                                   target="_blank"
+                                   rel="noopener"
+                                   class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                                    Pratinjau Berkas
+                                </a>
+                                <a :href="evalData.resume_url"
+                                   download
+                                   class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                                    Unduh Berkas
+                                </a>
+                            </div>
+                            <p x-show="evalData.resume_url === '#'" class="mt-2 text-xs text-slate-500">
+                                Berkas lamaran tidak tersedia.
+                            </p>
+                        </div>
+
+                        <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+                            <h4 class="text-xs font-bold text-slate-800">Catatan Aksesibilitas untuk Lamaran Ini</h4>
+                            <p class="mt-2 whitespace-pre-line text-xs leading-relaxed text-slate-600" x-text="evalData.accessibility_notes || 'Tidak ada catatan khusus.'"></p>
+                        </div>
+                    </div>
+                </section>
+
+                <section x-show="activeApplicantTab === 'evaluation'" role="tabpanel" class="pt-4">
+                    <!-- MatchingEngine details -->
                 <div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex flex-col justify-between space-y-4">
                     <div>
                         <div class="flex items-center justify-between mb-3">
@@ -676,9 +768,10 @@
                         Rincian dihitung real-time berdasarkan kebutuhan aksesibilitas & skill profil kandidat terhadap lowongan.
                     </span>
                 </div>
+                </section>
             </div>
 
-            <div class="mt-6 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div x-show="!modalError" class="mt-6 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <p class="text-xs text-slate-500">Pilih tindakan untuk melanjutkan proses kandidat.</p>
                 <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
                     <button type="button"
