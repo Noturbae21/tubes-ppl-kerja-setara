@@ -69,8 +69,16 @@ class HrdVacancyController extends Controller
 
         $vacancies = $vacanciesQuery->orderBy('created_at', 'desc')->paginate(10)->withQueryString();
         $activeFacilities = Facility::where('is_active', true)->orderBy('name')->get();
+        $facilityLabels = Facility::query()
+            ->get(['id', 'name'])
+            ->mapWithKeys(fn (Facility $facility): array => [
+                (string) $facility->id => $facility->name,
+                Str::slug($facility->name, '_') => $facility->name,
+                strtolower($facility->name) => $facility->name,
+            ])
+            ->all();
 
-        return view('hrd.vacancies.index', compact('company', 'vacancies', 'counts', 'tab', 'search', 'activeFacilities'));
+        return view('hrd.vacancies.index', compact('company', 'vacancies', 'counts', 'tab', 'search', 'activeFacilities', 'facilityLabels'));
     }
 
     /**

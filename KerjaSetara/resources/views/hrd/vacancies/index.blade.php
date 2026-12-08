@@ -16,6 +16,18 @@
         starts_at: '',
         deadline: ''
     },
+    facilityLabels: {{ Js::from($facilityLabels) }},
+    legacyFacilityLabels: {
+        kursi_roda: 'Akses Kursi Roda',
+        bisindo: 'Penerjemah Isyarat',
+        jam_fleksibel: 'Jam Kerja Fleksibel',
+        toilet_disabilitas: 'Toilet Aksesibel',
+        screen_reader: 'Screen Reader Software',
+        ruang_tenang: 'Ruang Tenang'
+    },
+    facilityLabel(tag) {
+        return this.facilityLabels[tag] || this.legacyFacilityLabels[tag] || tag;
+    },
     openEditModal(id, title, jobType, salary, tags, requiredSkillsInput, startsAt, deadline) {
         this.editData = {
             id: id,
@@ -370,7 +382,7 @@
                         <div class="flex flex-wrap gap-1.5 mb-2">
                             <template x-for="t in editData.tags" :key="t">
                                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
-                                    <span x-text="t === 'kursi_roda' ? 'Akses Kursi Roda' : (t === 'bisindo' ? 'Penerjemah Isyarat' : (t === 'jam_fleksibel' ? 'Jam Kerja Fleksibel' : (t === 'toilet_disabilitas' ? 'Toilet Aksesibel' : (t === 'screen_reader' ? 'Screen Reader Software' : (t === 'ruang_tenang' ? 'Ruang Tenang' : t)))))"></span>
+                                    <span x-text="facilityLabel(t)"></span>
                                     <button type="button" @click="toggleEditTag(t)" class="text-blue-800 hover:text-blue-950 font-black">&times;</button>
                                 </span>
                             </template>
