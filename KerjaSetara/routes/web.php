@@ -43,6 +43,7 @@ Route::prefix('kandidat')->name('kandidat.')->group(function () {
         // Riwayat Lamaran Saya
         Route::get('/lamaran', [KandidatController::class, 'applications'])->name('lamaran');
         Route::get('/riwayat-lamaran', fn () => redirect()->route('kandidat.lamaran'))->name('riwayat');
+        Route::get('/lowongan-disimpan', [KandidatController::class, 'savedJobs'])->name('lowongan-disimpan');
 
         // Profil & Preferensi Aksesibilitas Kandidat
         Route::get('/profil', [KandidatController::class, 'profil'])->name('profil');

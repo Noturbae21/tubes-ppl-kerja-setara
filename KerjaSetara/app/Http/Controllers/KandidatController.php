@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class KandidatController extends Controller
@@ -204,6 +205,20 @@ class KandidatController extends Controller
             'categoryCounts',
             'sort'
         ));
+    }
+
+    /**
+     * Display vacancies saved by the authenticated candidate.
+     */
+    public function savedJobs(): View
+    {
+        $savedJobs = Auth::user()
+            ->savedJobs()
+            ->with(['jobVacancy.company'])
+            ->latest()
+            ->paginate(9);
+
+        return view('kandidat.saved-jobs', compact('savedJobs'));
     }
 
     /**
