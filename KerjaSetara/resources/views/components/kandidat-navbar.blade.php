@@ -45,18 +45,6 @@
 
             <!-- Right: Notifications & User Profile Dropdown -->
             <div class="flex items-center gap-3">
-
-                <!-- Accessibility Help Button -->
-                <a href="{{ route('home') }}#aksesibilitas" 
-                   class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-800 hover:bg-blue-100 transition-colors border border-blue-200/60 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none"
-                   title="Panduan Fitur Aksesibilitas"
-                   aria-label="Panduan Fitur Aksesibilitas">
-                    <svg class="w-3.5 h-3.5 text-blue-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span>Standar WCAG 2.1 AA</span>
-                </a>
-
                 @auth
                 @php
                     $navNotifications = auth()->user()->appNotifications()->latest()->take(10)->get();

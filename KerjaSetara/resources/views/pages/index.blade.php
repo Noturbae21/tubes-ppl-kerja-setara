@@ -265,53 +265,9 @@
             </template>
         </div>
 
-        <!-- Tab Content -->
-        <div class="bg-slate-50 rounded-2xl p-6 mb-6 min-h-32">
-            <template x-for="(tab, key) in tabs" :key="key">
-                <div x-show="activeTab === key"
-                     x-transition:enter="transition ease-out duration-200"
-                     x-transition:enter-start="opacity-0 translate-y-1"
-                     x-transition:enter-end="opacity-100 translate-y-0"
-                     :id="'tab-content-' + key"
-                     :aria-labelledby="'tab-' + key"
-                     role="tabpanel">
-                    <p class="text-sm font-semibold text-slate-700 mb-4">Fitur yang tersedia:</p>
-                    <div class="flex flex-wrap gap-2">
-                        <template x-for="feature in tab.features" :key="feature">
-                            <div class="badge-pill bg-white border border-slate-200 text-slate-700 shadow-sm">
-                                <svg class="w-3.5 h-3.5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-                                </svg>
-                                <span x-text="feature"></span>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-            </template>
-        </div>
+        
 
-        <!-- Search bar & link -->
-        <form method="GET" action="{{ route('home') }}" class="flex flex-col sm:flex-row gap-3 items-center" role="search" aria-label="Cari lowongan aksesibel">
-            <input type="hidden" name="category" :value="activeTab">
-            <div class="flex-1 relative w-full">
-                <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                </svg>
-                <input type="text"
-                       name="search"
-                       value="{{ $searchQuery ?? '' }}"
-                       placeholder="Cari lowongan yang sesuai dengan aksesibilitas Anda..."
-                       class="input-field pl-10"
-                       aria-label="Kata kunci pencarian lowongan">
-            </div>
-            <button type="submit" class="btn-primary whitespace-nowrap flex-shrink-0" aria-label="Mulai pencarian lowongan">
-                Cari Lowongan
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
-                </svg>
-            </button>
-        </form>
-
+       
         <!-- Filtered Vacancies Result -->
         @if(isset($filteredVacancies) && $filteredVacancies->count() > 0 && ($searchQuery || request('category')))
             <div class="mt-8" aria-live="polite" aria-label="Hasil pencarian lowongan">
