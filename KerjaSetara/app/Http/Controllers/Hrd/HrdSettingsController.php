@@ -111,18 +111,42 @@ class HrdSettingsController extends Controller
             'website' => ['nullable', 'string', 'max:255'],
             'hr_name' => ['nullable', 'string', 'max:150'],
             'avatar' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'company_logo' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], [
             'avatar.image' => 'Berkas foto profil harus berupa gambar.',
             'avatar.mimes' => 'Format foto profil harus JPG, JPEG, PNG, atau WEBP.',
             'avatar.max' => 'Ukuran foto profil maksimal 2 MB.',
+            'company_logo.image' => 'Logo perusahaan harus berupa gambar.',
+            'company_logo.mimes' => 'Format logo perusahaan harus JPG, JPEG, PNG, atau WEBP.',
+            'company_logo.max' => 'Ukuran logo perusahaan maksimal 2 MB.',
         ]);
 
-        $company->update([
+        $companyUpdates = [
             'company_name' => $validated['company_name'],
             'location' => $validated['location'],
             'phone' => $validated['phone'] ?? null,
             'website' => $validated['website'] ?? null,
-        ]);
+        ];
+
+        $storedCompanyLogoPath = null;
+        if ($request->hasFile('company_logo')) {
+            $storedCompanyLogoPath = $request->file('company_logo')->store('company-logos', 'public');
+
+            if (! $storedCompanyLogoPath) {
+                return back()
+                    ->withErrors(['company_logo' => 'Logo perusahaan gagal disimpan.'])
+                    ->withInput($request->except('company_logo'));
+            }
+
+            $companyUpdates['logo_path'] = 'storage/'.$storedCompanyLogoPath;
+        }
+
+        $previousCompanyLogoPath = $company->logo_path;
+        $company->update($companyUpdates);
+
+        if ($storedCompanyLogoPath && str_starts_with((string) $previousCompanyLogoPath, 'storage/company-logos/')) {
+            Storage::disk('public')->delete(substr($previousCompanyLogoPath, strlen('storage/')));
+        }
 
         $userUpdated = false;
         if (! empty($validated['hr_name']) && $validated['hr_name'] !== $user->name) {

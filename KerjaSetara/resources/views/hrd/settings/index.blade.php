@@ -121,6 +121,25 @@
                     <span class="text-[11px] text-slate-400">Informasi yang ditampilkan kepada kandidat</span>
                 </div>
 
+                <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+                    <x-company-logo
+                        :company="$company"
+                        size="lg"
+                        class="rounded-2xl border border-slate-200 bg-slate-50"
+                    />
+                    <div class="flex-1">
+                        <label for="company_logo" class="block text-xs font-bold text-slate-700 mb-1.5">Logo Perusahaan</label>
+                        <input
+                            id="company_logo"
+                            type="file"
+                            name="company_logo"
+                            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                            class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-blue-800 hover:file:bg-blue-100"
+                        >
+                        <p class="text-[11px] text-slate-400 mt-1">JPG, PNG, atau WEBP, maksimal 2 MB. Logo tampil pada kartu lowongan perusahaan.</p>
+                    </div>
+                </div>
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-1">
                     <!-- Nama Perusahaan -->
                     <div>

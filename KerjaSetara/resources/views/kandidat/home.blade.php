@@ -259,9 +259,11 @@
                             <div class="flex items-start justify-between gap-3 mb-4">
                                 <div class="flex items-center gap-3">
                                     <!-- Company Avatar / Logo -->
-                                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-900 to-indigo-700 text-white font-extrabold text-base flex items-center justify-center shadow-xs flex-shrink-0 group-hover:scale-105 transition-transform">
-                                        {{ strtoupper(substr($job->company->company_name ?? 'KS', 3, 2)) }}
-                                    </div>
+                                    <x-company-logo
+                                        :company="$job->company"
+                                        size="md"
+                                        class="rounded-2xl shadow-xs transition-transform group-hover:scale-105"
+                                    />
                                     <div class="flex flex-col">
                                         <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider line-clamp-1">
                                             {{ $job->company->company_name ?? 'Mitra KerjaSetara' }}
@@ -470,9 +472,11 @@
                         <div>
                             <div class="flex items-center justify-between mb-3">
                                 <!-- Company Initials Badge -->
-                                <div class="w-10 h-10 rounded-xl bg-blue-900 text-white font-extrabold text-sm flex items-center justify-center shadow-xs group-hover:bg-blue-800 transition-colors">
-                                    {{ strtoupper(substr($company->company_name, 3, 2)) }}
-                                </div>
+                                <x-company-logo
+                                    :company="$company"
+                                    size="sm"
+                                    class="rounded-xl shadow-xs transition-transform group-hover:scale-105"
+                                />
                                 <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                                     ✓ Audit Inklusif
                                 </span>

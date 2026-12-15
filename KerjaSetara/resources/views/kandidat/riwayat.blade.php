@@ -137,8 +137,6 @@
                     @php
                         $job = $app->jobVacancy;
                         $company = $job?->company;
-                        $initials = $app->company_initials;
-                        $bgClass = $app->initials_bg_class;
                         $filterCategory = $app->filter_category;
                     @endphp
 
@@ -152,10 +150,7 @@
                         <!-- Kolom 1: Logo Perusahaan (Inisial) & Nama Posisi & Perusahaan -->
                         <div class="flex items-center gap-4 min-w-[280px] lg:min-w-[340px]">
                             <!-- Circle Avatar Inisial Perusahaan -->
-                            <div class="w-12 h-12 rounded-full {{ $bgClass }} text-white font-bold text-base flex items-center justify-center flex-shrink-0 shadow-xs tracking-tight"
-                                 aria-hidden="true">
-                                {{ $initials }}
-                            </div>
+                            <x-company-logo :company="$company" size="md" class="rounded-full shadow-xs" />
 
                             <div class="flex flex-col">
                                 <h2 class="text-base font-bold text-slate-900 leading-snug">

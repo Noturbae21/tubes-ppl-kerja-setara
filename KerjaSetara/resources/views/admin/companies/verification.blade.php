@@ -192,13 +192,18 @@
 
                             <!-- Nama Perusahaan -->
                             <td class="px-4 py-4">
-                                <div class="font-bold text-slate-900 group-hover:text-blue-700 transition-colors">
-                                    {{ $company->company_name }}
-                                </div>
-                                <div class="text-[11px] text-slate-400 mt-0.5">
-                                    <span>{{ $company->identifier }}</span>
-                                    <span>·</span>
-                                    <span>{{ $company->industry ?? 'Teknologi' }}</span>
+                                <div class="flex items-center gap-3">
+                                    <x-company-logo :company="$company" size="sm" class="rounded-lg border border-slate-100" />
+                                    <div>
+                                        <div class="font-bold text-slate-900 group-hover:text-blue-700 transition-colors">
+                                            {{ $company->company_name }}
+                                        </div>
+                                        <div class="text-[11px] text-slate-400 mt-0.5">
+                                            <span>{{ $company->identifier }}</span>
+                                            <span>·</span>
+                                            <span>{{ $company->industry ?? 'Teknologi' }}</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </td>
 

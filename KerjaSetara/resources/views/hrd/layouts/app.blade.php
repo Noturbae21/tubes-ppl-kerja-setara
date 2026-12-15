@@ -147,17 +147,9 @@
                 @php
                     $company = auth()->user()->companyProfile;
                     $companyName = $company->company_name ?? 'PT Teknologi Inovatif';
-                    $initials = 'ti';
-                    if ($companyName) {
-                        $clean = preg_replace('/^(PT\.?|CV\.?|Firma)\s+/i', '', trim($companyName));
-                        $words = preg_split('/\s+/', $clean);
-                        $initials = count($words) >= 2 ? strtolower(substr($words[0], 0, 1) . substr($words[1], 0, 1)) : strtolower(substr($clean, 0, 2));
-                    }
                 @endphp
                 <div class="pt-2 border-t border-slate-800/80 flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-xl bg-[#193a7c] flex items-center justify-center text-white font-bold text-xs flex-shrink-0">
-                        {{ $initials }}
-                    </div>
+                    <x-company-logo :company="$company" size="sm" class="rounded-xl" />
                     <div class="min-w-0 flex-1">
                         <div class="text-xs font-bold text-white truncate">{{ $companyName }}</div>
                         <div class="text-[10px] text-slate-400">Akun perusahaan</div>

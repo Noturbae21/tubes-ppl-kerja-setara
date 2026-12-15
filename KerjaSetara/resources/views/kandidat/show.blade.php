@@ -31,9 +31,11 @@
                 <!-- Left Info: Logo, Title, Badges -->
                 <div class="flex items-start gap-4 sm:gap-5">
                     <!-- Company Logo/Avatar -->
-                    <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-blue-900 to-indigo-800 text-white font-black text-xl sm:text-2xl flex items-center justify-center shadow-md flex-shrink-0">
-                        {{ strtoupper(substr($vacancy->company->company_name ?? 'KS', 3, 2)) }}
-                    </div>
+                    <x-company-logo
+                        :company="$vacancy->company"
+                        size="xl"
+                        class="rounded-2xl border border-slate-200 shadow-md"
+                    />
 
                     <div class="flex-1">
                         <div class="flex flex-wrap items-center gap-2 mb-1.5">

@@ -141,7 +141,10 @@
                             <tr class="hover:bg-slate-50/70 transition-colors">
                                 <td class="py-3.5 pl-2">
                                     <div class="font-bold text-slate-900 text-sm leading-tight">{{ $vacancy->title }}</div>
-                                    <div class="text-[11px] text-slate-500 mt-0.5">{{ $vacancy->company->company_name ?? 'Perusahaan' }} • {{ $vacancy->location }}</div>
+                                    <div class="mt-1 flex items-center gap-2 text-[11px] text-slate-500">
+                                        <x-company-logo :company="$vacancy->company" size="sm" class="rounded-lg border border-slate-100" />
+                                        <span>{{ $vacancy->company->company_name ?? 'Perusahaan' }} • {{ $vacancy->location }}</span>
+                                    </div>
                                 </td>
                                 <td class="py-3.5">
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/60 capitalize">

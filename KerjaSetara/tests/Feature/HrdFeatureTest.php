@@ -8,6 +8,8 @@ use App\Models\JobVacancy;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class HrdFeatureTest extends TestCase
@@ -418,6 +420,73 @@ class HrdFeatureTest extends TestCase
 
             $response->assertStatus(403);
         }
+    }
+
+    public function test_hrd_can_upload_and_view_company_logo(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('company-logos/old-logo.png', 'old logo');
+        $this->company->update(['logo_path' => 'storage/company-logos/old-logo.png']);
+
+        $response = $this->actingAs($this->hrUser)->post(route('hrd.pengaturan.updateProfile'), [
+            'company_name' => $this->company->company_name,
+            'location' => $this->company->location,
+            'company_logo' => UploadedFile::fake()->image('company-logo.png'),
+        ]);
+
+        $response->assertRedirect(route('hrd.pengaturan.index', ['tab' => 'profil']));
+
+        $this->company->refresh();
+        $this->assertStringStartsWith('storage/company-logos/', $this->company->logo_path);
+        $this->assertDatabaseHas('company_profiles', [
+            'id' => $this->company->id,
+            'logo_path' => $this->company->logo_path,
+        ]);
+        Storage::disk('public')->assertExists(substr($this->company->logo_path, strlen('storage/')));
+        Storage::disk('public')->assertMissing('company-logos/old-logo.png');
+
+        $this->get(route('hrd.pengaturan.index', ['tab' => 'profil']))
+            ->assertOk()
+            ->assertSee($this->company->logo_url, false);
+    }
+
+    public function test_hrd_settings_show_company_initials_when_logo_is_missing(): void
+    {
+        $this->company->update(['logo_path' => null]);
+
+        $this->actingAs($this->hrUser)
+            ->get(route('hrd.pengaturan.index', ['tab' => 'profil']))
+            ->assertOk()
+            ->assertSee('TI');
+    }
+
+    public function test_bundled_demo_company_logo_is_used_when_logo_path_is_empty(): void
+    {
+        $gojek = CompanyProfile::where('company_name', 'like', '%Gojek%')->firstOrFail();
+        $gojek->update(['logo_path' => null]);
+
+        $this->assertSame(
+            asset('images/company-logos/gojek.svg'),
+            $gojek->fresh()->logo_url
+        );
+    }
+
+    public function test_hrd_cannot_upload_svg_company_logo(): void
+    {
+        Storage::fake('public');
+
+        $response = $this->from(route('hrd.pengaturan.index', ['tab' => 'profil']))
+            ->actingAs($this->hrUser)
+            ->post(route('hrd.pengaturan.updateProfile'), [
+                'company_name' => $this->company->company_name,
+                'location' => $this->company->location,
+                'company_logo' => UploadedFile::fake()->create('company-logo.svg', 1, 'image/svg+xml'),
+            ]);
+
+        $response->assertRedirect(route('hrd.pengaturan.index', ['tab' => 'profil']))
+            ->assertSessionHasErrors('company_logo');
+        $this->assertNull($this->company->fresh()->logo_path);
+        $this->assertSame([], Storage::disk('public')->allFiles('company-logos'));
     }
 
     public function test_hrd_can_update_company_profile_and_facilities(): void

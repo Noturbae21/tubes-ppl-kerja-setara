@@ -37,9 +37,12 @@
                         @endphp
                         <article class="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                             <div class="flex items-start justify-between gap-4">
-                                <div>
-                                    <p class="text-sm font-semibold text-blue-800">{{ $vacancy->company->company_name ?? 'Mitra KerjaSetara' }}</p>
-                                    <h2 class="mt-2 text-xl font-bold text-slate-900">{{ $vacancy->title }}</h2>
+                                <div class="flex min-w-0 items-start gap-3">
+                                    <x-company-logo :company="$vacancy->company" size="sm" class="rounded-xl border border-slate-100" />
+                                    <div>
+                                        <p class="text-sm font-semibold text-blue-800">{{ $vacancy->company->company_name ?? 'Mitra KerjaSetara' }}</p>
+                                        <h2 class="mt-2 text-xl font-bold text-slate-900">{{ $vacancy->title }}</h2>
+                                    </div>
                                 </div>
                                 <span class="shrink-0 rounded-full px-3 py-1 text-xs font-semibold {{ $statusStyle }}">
                                     {{ $statusLabel }}

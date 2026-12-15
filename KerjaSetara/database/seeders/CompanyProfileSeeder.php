@@ -34,6 +34,7 @@ class CompanyProfileSeeder extends Seeder
                 'location' => 'Jakarta Pusat',
                 'description' => 'Super-app terdepan Asia Tenggara dengan program inklusi aktif untuk penyandang disabilitas.',
                 'website' => 'https://gojek.com',
+                'logo_path' => 'images/company-logos/gojek.svg',
                 'employee_count' => 3000,
                 'accessibility_features' => ['ramp', 'lift', 'sign_language', 'screen_reader', 'high_contrast', 'voice_command'],
                 'is_inclusive_certified' => true,
@@ -73,6 +74,7 @@ class CompanyProfileSeeder extends Seeder
                 'location' => 'Tangerang',
                 'description' => 'Perusahaan multinasional dengan program keberagaman dan inklusi yang komprehensif.',
                 'website' => 'https://unilever.com',
+                'logo_path' => 'images/company-logos/unilever.svg',
                 'employee_count' => 4000,
                 'accessibility_features' => ['ramp', 'lift', 'toilet_khusus', 'sign_language', 'manajemen_beban_adaptif'],
                 'is_inclusive_certified' => true,
@@ -86,6 +88,7 @@ class CompanyProfileSeeder extends Seeder
                 'location' => 'Jakarta Selatan',
                 'description' => 'Platform marketplace dengan komitmen inklusi digital untuk seluruh kalangan masyarakat Indonesia.',
                 'website' => 'https://bukalapak.com',
+                'logo_path' => 'images/company-logos/bukalapak.svg',
                 'employee_count' => 2000,
                 'accessibility_features' => ['screen_reader', 'high_contrast', 'keyboard_navigation', 'wfh_fleksibel'],
                 'is_inclusive_certified' => true,
@@ -99,6 +102,7 @@ class CompanyProfileSeeder extends Seeder
                 'location' => 'Jakarta Pusat',
                 'description' => 'Platform e-commerce regional yang mendukung keberagaman di tempat kerja.',
                 'website' => 'https://shopee.co.id',
+                'logo_path' => 'images/company-logos/shopee.svg',
                 'employee_count' => 6000,
                 'accessibility_features' => ['ramp', 'lift', 'screen_reader', 'sign_language', 'ruang_tenang'],
                 'is_inclusive_certified' => true,
@@ -138,6 +142,7 @@ class CompanyProfileSeeder extends Seeder
                 'location' => 'Jakarta Barat',
                 'description' => 'Konglomerat nasional terkemuka yang mengutamakan prinsip kesetaraan dalam rekrutmen.',
                 'website' => 'https://astra.co.id',
+                'logo_path' => 'images/company-logos/astra.svg',
                 'employee_count' => 220000,
                 'accessibility_features' => ['ramp', 'lift', 'toilet_khusus', 'parkir_disabilitas', 'jalur_pemandu'],
                 'is_inclusive_certified' => true,
@@ -155,7 +160,7 @@ class CompanyProfileSeeder extends Seeder
                 ]
             );
 
-            CompanyProfile::updateOrCreate(
+            $company = CompanyProfile::updateOrCreate(
                 ['user_id' => $user->id],
                 [
                     'company_name' => $data['company_name'],
@@ -168,6 +173,10 @@ class CompanyProfileSeeder extends Seeder
                     'is_inclusive_certified' => $data['is_inclusive_certified'],
                 ]
             );
+
+            if (empty($company->logo_path) && ! empty($data['logo_path'])) {
+                $company->update(['logo_path' => $data['logo_path']]);
+            }
         }
     }
 }

@@ -73,6 +73,52 @@ class CompanyProfile extends Model
         return sprintf('KS-C%03d', $this->id);
     }
 
+    public function getLogoUrlAttribute(): ?string
+    {
+        $logoPath = $this->logo_path ?: $this->getBundledLogoPath();
+
+        if (blank($logoPath)) {
+            return null;
+        }
+
+        if (Str::startsWith($logoPath, ['http://', 'https://'])) {
+            return $logoPath;
+        }
+
+        return asset(ltrim($logoPath, '/'));
+    }
+
+    public function getLogoInitialsAttribute(): string
+    {
+        $companyName = trim((string) $this->company_name);
+        $cleanName = preg_replace('/^(PT\.?|CV\.?|Firma)\s+/i', '', $companyName) ?? $companyName;
+        $words = preg_split('/\s+/', $cleanName, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $words = array_values(array_filter(
+            array_map(fn (string $word): string => trim($word, '().,'), $words),
+            fn (string $word): bool => ! in_array(strtolower($word), ['persero', 'tbk'], true)
+        ));
+        $initials = implode('', array_map(
+            fn (string $word): string => substr($word, 0, 1),
+            array_slice($words, 0, 3)
+        ));
+
+        return $initials !== '' ? strtoupper($initials) : 'CO';
+    }
+
+    private function getBundledLogoPath(): ?string
+    {
+        $companyName = Str::lower((string) $this->company_name);
+
+        return match (true) {
+            Str::contains($companyName, 'gojek') => 'images/company-logos/gojek.svg',
+            Str::contains($companyName, 'unilever') => 'images/company-logos/unilever.svg',
+            Str::contains($companyName, 'bukalapak') => 'images/company-logos/bukalapak.svg',
+            Str::contains($companyName, 'shopee') => 'images/company-logos/shopee.svg',
+            Str::contains($companyName, 'astra') => 'images/company-logos/astra.svg',
+            default => null,
+        };
+    }
+
     public function isVerified(): bool
     {
         return $this->verification_status === 'verified';
