@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\CompanyProfile;
 use App\Models\JobApplication;
+use App\Models\JobVacancy;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -49,11 +51,75 @@ class HrdFeatureTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Ringkasan');
         $response->assertSee('Lowongan aktif');
-        $response->assertSee('Total pelamar');
+        $response->assertSee('Lamaran masuk dalam periode');
         $response->assertSee('Menunggu ditinjau');
         $response->assertSee('Fasilitas terisi');
         $response->assertSee('Aktivitas pelamar');
         $response->assertSee('PT Teknologi Inovatif');
+    }
+
+    public function test_dashboard_filters_applications_and_activity_by_selected_dates(): void
+    {
+        $vacancy = JobVacancy::create([
+            'company_id' => $this->company->id,
+            'title' => 'Date Filter Test Vacancy',
+            'description' => 'Vacancy for dashboard date filter coverage.',
+            'location' => 'Jakarta',
+            'job_type' => 'Full-Time',
+            'category' => 'digital',
+            'is_active' => true,
+        ]);
+
+        $applications = [
+            ['name' => 'Application At Range Start', 'created_at' => '2099-01-01 00:00:00'],
+            ['name' => 'Application At Range End', 'created_at' => '2099-01-05 23:59:59'],
+            ['name' => 'Application Outside Range', 'created_at' => '2098-12-31 23:59:59'],
+        ];
+
+        foreach ($applications as $applicationData) {
+            $candidate = User::factory()->create([
+                'name' => $applicationData['name'],
+                'role' => 'kandidat',
+            ]);
+            $application = JobApplication::create([
+                'user_id' => $candidate->id,
+                'job_vacancy_id' => $vacancy->id,
+                'resume_name' => 'CV_'.$candidate->id.'.pdf',
+                'consent_agreement' => true,
+                'status' => 'pending',
+            ]);
+            $application->created_at = Carbon::parse($applicationData['created_at']);
+            $application->save();
+        }
+
+        $response = $this->actingAs($this->hrUser)->get(route('hrd.dashboard', [
+            'from' => '2099-01-01',
+            'to' => '2099-01-05',
+        ]));
+
+        $response->assertOk()
+            ->assertViewHas('periodApplicantsCount', 2)
+            ->assertSee('value="2099-01-01"', false)
+            ->assertSee('value="2099-01-05"', false)
+            ->assertSee('Lamaran masuk: 1 Januari 2099 – 5 Januari 2099')
+            ->assertSee('Application At Range Start')
+            ->assertSee('Application At Range End')
+            ->assertDontSee('Application Outside Range');
+    }
+
+    public function test_dashboard_shows_validation_error_for_reversed_date_range(): void
+    {
+        $response = $this->followingRedirects()
+            ->actingAs($this->hrUser)
+            ->get(route('hrd.dashboard', [
+                'from' => '2099-01-05',
+                'to' => '2099-01-01',
+            ]));
+
+        $response->assertOk()
+            ->assertSee('Tanggal akhir harus sama dengan atau sesudah tanggal mulai.')
+            ->assertSee('value="2099-01-05"', false)
+            ->assertSee('value="2099-01-01"', false);
     }
 
     public function test_hrd_can_view_vacancies_management_page(): void

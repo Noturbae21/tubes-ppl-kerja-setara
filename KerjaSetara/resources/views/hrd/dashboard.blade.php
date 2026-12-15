@@ -12,19 +12,39 @@
             <p class="text-xs sm:text-sm text-slate-500 mt-1">Kelola peluang kerja, temukan talenta, wujudkan kesempatan setara.</p>
         </div>
 
-        <div class="flex items-center gap-3">
-            <!-- Date Filter Dropdown (Mockup) -->
-            <div class="relative" x-data="{ open: false }">
-                <button @click="open = !open" class="flex items-center gap-2 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-sm">
-                    <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                    </svg>
-                    <span>1–5 Oktober 2026</span>
-                    <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                    </svg>
+        <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+            <form method="GET" action="{{ route('hrd.dashboard') }}" class="flex flex-wrap items-end gap-2" aria-label="Filter lamaran berdasarkan tanggal">
+                <div>
+                    <label for="dashboard-date-from" class="block text-[10px] font-semibold text-slate-500 mb-1">Dari</label>
+                    <input
+                        id="dashboard-date-from"
+                        type="date"
+                        name="from"
+                        value="{{ old('from', $periodStart->toDateString()) }}"
+                        required
+                        class="px-2.5 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    >
+                </div>
+                <div>
+                    <label for="dashboard-date-to" class="block text-[10px] font-semibold text-slate-500 mb-1">Sampai</label>
+                    <input
+                        id="dashboard-date-to"
+                        type="date"
+                        name="to"
+                        value="{{ old('to', $periodEnd->toDateString()) }}"
+                        required
+                        class="px-2.5 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    >
+                </div>
+                <button type="submit" class="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-sm transition-colors">
+                    Terapkan
                 </button>
-            </div>
+                @if(request()->filled('from') || request()->filled('to'))
+                    <a href="{{ route('hrd.dashboard') }}" class="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-blue-700 transition-colors">
+                        Reset
+                    </a>
+                @endif
+            </form>
 
             <!-- CTA: Buat Lowongan Baru -->
             <a href="{{ route('hrd.lowongan.create') }}"
@@ -36,6 +56,12 @@
             </a>
         </div>
     </div>
+
+    @if($errors->has('from') || $errors->has('to'))
+        <div role="alert" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
+            {{ $errors->first('from') ?: $errors->first('to') }}
+        </div>
+    @endif
 
     @if(isset($company) && $company->needsRevision())
         <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between text-xs text-amber-900 shadow-2xs">
@@ -73,9 +99,8 @@
         </div>
     @endif
 
-    <!-- Date Stamp Subtitle -->
     <div class="text-[11px] text-slate-400 font-medium">
-        Senin, 5 Oktober 2026 · Data real-time
+        Lamaran masuk: {{ $periodLabel }} · Status lowongan real-time
     </div>
 
     <!-- ══════════════════════════════════════════════════════════════════════════
@@ -104,7 +129,7 @@
         <!-- Card 2: Total Pelamar -->
         <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
             <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500">Total pelamar</span>
+                <span class="text-xs font-semibold text-slate-500">Lamaran masuk dalam periode</span>
                 <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
@@ -112,10 +137,8 @@
                 </div>
             </div>
             <div class="mt-3">
-                <div class="text-3xl font-black text-slate-900 tracking-tight">{{ $totalApplicants }}</div>
-                <div class="text-[11px] text-slate-400 font-medium mt-1">
-                    {{ $recentWeekApplicants > 0 ? $recentWeekApplicants . ' lamaran baru minggu ini' : '12 lamaran baru minggu ini' }}
-                </div>
+                <div class="text-3xl font-black text-slate-900 tracking-tight">{{ $periodApplicantsCount }}</div>
+                <div class="text-[11px] text-slate-400 font-medium mt-1">Lamaran yang masuk pada rentang tanggal terpilih</div>
             </div>
         </div>
 
@@ -226,7 +249,7 @@
 
                             <div class="col-span-3 text-right">
                                 <div class="text-[11px] font-semibold text-slate-700">
-                                    {{ $v->deadline ? $v->deadline->format('d M Y') : '31 Okt 2026' }}
+                                    {{ $v->deadline ? $v->deadline->format('d M Y') : '—' }}
                                 </div>
                                 <div class="mt-1">
                                     @if($isSoon)
