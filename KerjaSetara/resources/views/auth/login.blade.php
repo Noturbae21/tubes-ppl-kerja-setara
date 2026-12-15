@@ -65,10 +65,9 @@
                 <!-- Mid: Illustration / Highlights -->
                 <div class="relative z-10 my-6">
                     <div class="relative rounded-2xl overflow-hidden shadow-lg border border-white/10">
-                        <img src="{{ asset('images/hero-illustration.png') }}"
-                             alt="Suasana kantor yang hangat dan inklusif"
-                             class="w-full h-40 object-cover object-center"
-                             onerror="this.src='https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=600&q=80'"
+                        <img src="{{ asset('images/hero-inclusive-office.jpg') }}"
+                             alt="Karyawan pengguna kursi roda bekerja bersama rekan kerja di ruang kantor inklusif"
+                             class="w-full aspect-video object-cover object-center"
                              loading="lazy">
                         <div class="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent"></div>
                     </div>
