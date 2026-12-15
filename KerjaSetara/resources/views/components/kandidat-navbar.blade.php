@@ -8,23 +8,15 @@
 
             <!-- Left: Logo & Portal Badge -->
             <div class="flex items-center gap-4">
-                <a href="{{ route('kandidat.home') }}" 
-                   class="flex items-center gap-2.5 group focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none rounded-lg p-1" 
-                   aria-label="KerjaSetara Beranda Kandidat">
-                    @if(file_exists(public_path('images/logo-kerjasetara.png')))
-                        <img src="{{ asset('images/logo-kerjasetara.png') }}" alt="Logo KerjaSetara" class="h-8 w-auto">
-                    @else
-                        <div class="w-9 h-9 bg-blue-900 rounded-xl flex items-center justify-center shadow-sm text-white group-hover:bg-blue-800 transition-colors">
-                            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                            </svg>
-                        </div>
-                    @endif
-                    <div class="flex flex-col">
-                        <span class="text-lg font-extrabold text-blue-900 tracking-tight leading-none">KerjaSetara</span>
-                        <span class="text-[10px] font-semibold text-blue-600 tracking-wider uppercase mt-0.5">Portal Kandidat</span>
-                    </div>
-                </a>
+                <x-brand-logo
+                    href="{{ route('kandidat.home') }}"
+                    aria-label="KerjaSetara Beranda Kandidat"
+                    class="focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none rounded-lg p-1"
+                    icon-wrapper-class="w-9 h-9 bg-blue-900 rounded-xl flex items-center justify-center shadow-sm group-hover:bg-blue-800 transition-colors"
+                    wordmark-class="text-lg font-extrabold text-blue-900 tracking-tight leading-none"
+                    tagline="Portal Kandidat"
+                    tagline-class="text-[10px] font-semibold text-blue-600 tracking-wider uppercase mt-0.5"
+                />
             </div>
 
             <!-- Center: Navigation Menu -->

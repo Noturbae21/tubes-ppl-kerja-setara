@@ -22,9 +22,11 @@
     <main class="flex-1 flex items-center justify-center p-4">
         <div class="w-full max-w-md bg-white rounded-3xl p-8 shadow-xl border border-slate-100">
             <div class="text-center mb-6">
-                <div class="w-12 h-12 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl">
-                    🏢
-                </div>
+                <x-brand-logo
+                    href="{{ route('home') }}"
+                    aria-label="Kembali ke Beranda KerjaSetara"
+                    class="justify-center mx-auto mb-3"
+                />
                 <h1 class="text-2xl font-bold text-slate-900">Portal HRD & Perusahaan</h1>
                 <p class="text-xs text-slate-500 mt-1">Kelola lowongan inklusif dan temukan talenta terbaik</p>
             </div>

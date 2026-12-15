@@ -58,12 +58,11 @@
             <div>
                 <!-- Brand Header -->
                 <div class="h-20 px-6 flex items-center justify-between border-b border-slate-800/80">
-                    <a href="{{ route('hrd.dashboard') }}" class="flex items-center gap-2.5">
-                        <svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
-                        </svg>
-                        <span class="text-xl font-black text-white tracking-tight">KerjaSetara</span>
-                    </a>
+                    <x-brand-logo
+                        href="{{ route('hrd.dashboard') }}"
+                        icon-wrapper-class="w-8 h-8 bg-blue-700 rounded-lg flex items-center justify-center shadow-sm"
+                        wordmark-class="text-lg font-bold text-white tracking-tight"
+                    />
 
                     <button @click="sidebarOpen = false" class="lg:hidden text-slate-400 hover:text-white p-1 rounded-lg">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

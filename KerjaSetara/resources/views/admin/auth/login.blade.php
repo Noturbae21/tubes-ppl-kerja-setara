@@ -40,15 +40,16 @@
 
             <!-- Security Badge & Logo -->
             <div class="text-center mb-8">
-                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-700 to-blue-900 border border-blue-500/30 shadow-xl shadow-blue-950/80 mb-4 ring-4 ring-blue-950">
-                    <svg class="w-7 h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
-                    </svg>
-                </div>
-                <div class="flex items-center justify-center gap-2">
-                    <span class="text-2xl font-black text-white tracking-tight">KerjaSetara</span>
+                <x-brand-logo
+                    href="{{ route('home') }}"
+                    aria-label="KerjaSetara Admin"
+                    class="justify-center mx-auto mb-4"
+                    icon-wrapper-class="w-9 h-9 rounded-xl bg-blue-700 flex items-center justify-center text-white shadow-lg"
+                    wordmark-class="text-2xl font-black text-white tracking-tight"
+                    content-class="flex items-center gap-2"
+                >
                     <span class="px-2 py-0.5 rounded-md bg-blue-600/30 border border-blue-500/40 text-blue-300 text-[11px] font-bold uppercase tracking-wider">Admin</span>
-                </div>
+                </x-brand-logo>
                 <p class="text-xs text-slate-400 mt-2 font-normal">
                     Pusat Kontrol & Panel Manajemen Platform Inklusif
                 </p>
