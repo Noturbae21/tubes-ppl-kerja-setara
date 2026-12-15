@@ -63,8 +63,8 @@
             <!-- Right: Illustration -->
             <div class="relative animate-fade-in-up animate-delay-200">
                 <div class="relative rounded-2xl overflow-hidden shadow-2xl">
-                    <img src="{{ asset('images/hero-illustration.png') }}"
-                         alt="Ilustrasi tempat kerja inklusif: profesional pengguna kursi roda bekerja bersama kolega di kantor modern"
+                    <img src="{{ asset('images/hero-inclusive-office.jpg') }}"
+                         alt="Karyawan pengguna kursi roda bekerja bersama rekan kerja di ruang kantor inklusif"
                          class="w-full h-auto object-cover"
                          loading="eager">
                 </div>
