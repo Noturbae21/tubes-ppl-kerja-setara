@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\JobApplication;
 use App\Models\JobVacancy;
 use App\Models\Notification;
+use App\Models\UserAccessibilityPreference;
 use App\Services\MatchingService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -90,6 +91,12 @@ class HrdApplicantController extends Controller
         $initials = count($words) >= 2 ? strtoupper(substr($words[0], 0, 1).substr($words[1], 0, 1)) : strtoupper(substr($clean, 0, 2));
 
         $candidateSkills = $scoreData['skills']['candidate_skills'] ?? [];
+        $recruitmentAccommodationOptions = UserAccessibilityPreference::recruitmentAccommodationOptions();
+        $recruitmentAccommodations = collect((array) ($user->accessibilityPreference?->recruitment_accommodations ?? []))
+            ->map(fn (mixed $key): ?string => is_string($key) ? ($recruitmentAccommodationOptions[$key] ?? null) : null)
+            ->filter()
+            ->values()
+            ->all();
         $resumePath = $application->resume_document_path ?? $user->resume_file;
         $hasResume = is_string($resumePath)
             && (str_starts_with($resumePath, 'resumes/') || str_starts_with($resumePath, 'portfolios/'))
@@ -116,6 +123,7 @@ class HrdApplicantController extends Controller
             'resume_url' => $hasResume ? asset('storage/'.$resumePath) : '#',
             'portfolio_url' => $application->portfolio_url ?? $user->portfolio_url ?? '#',
             'accessibility_notes' => $application->accessibility_notes ?: ($user->accessibility_notes ?: 'Tidak ada catatan khusus.'),
+            'recruitment_accommodations' => $recruitmentAccommodations,
             'profile' => [
                 'email' => $user->email,
                 'phone' => $user->phone,

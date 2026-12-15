@@ -293,6 +293,21 @@
                             </svg>
                         </a>
                     @endif
+                    <div class="mt-5 border-t border-white/10 pt-4">
+                        <h3 class="text-xs font-bold text-white">Dukungan Proses Rekrutmen</h3>
+                        @if(count($availableRecruitmentAccommodations) > 0)
+                            <ul class="mt-2 space-y-1.5 text-xs text-blue-100">
+                                @foreach($availableRecruitmentAccommodations as $accommodation)
+                                    <li class="flex items-start gap-2">
+                                        <span class="font-bold text-emerald-300" aria-hidden="true">✓</span>
+                                        <span>{{ $accommodation }}</span>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @else
+                            <p class="mt-2 text-xs text-blue-200">Perusahaan belum mencantumkan dukungan khusus untuk proses seleksi.</p>
+                        @endif
+                    </div>
                 </section>
 
             </div>

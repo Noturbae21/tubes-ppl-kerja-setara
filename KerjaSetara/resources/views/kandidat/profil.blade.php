@@ -9,6 +9,11 @@
     $userPreferences = (is_array($user->accessibility_preferences) && count($user->accessibility_preferences) > 0)
         ? $userPreferences = $user->accessibility_preferences
         : $defaultPreferences;
+    $recruitmentAccommodations = old(
+        'recruitment_accommodations',
+        $user->accessibilityPreference?->recruitment_accommodations ?? []
+    );
+    $recruitmentAccommodations = is_array($recruitmentAccommodations) ? $recruitmentAccommodations : [];
 @endphp
 
 <div class="bg-slate-50 min-h-screen py-8 sm:py-10" 
@@ -309,7 +314,7 @@
                     
                     <div>
                         <h2 class="text-xl font-extrabold text-[#193a7c] tracking-tight">Preferensi &amp; Kebutuhan Aksesibilitas</h2>
-                        <p class="text-xs sm:text-sm text-slate-500 mt-1">Data ini digunakan oleh MatchingEngine untuk menghitung persentase kecocokan Anda dengan fasilitas di lowongan kerja.</p>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-1">Kebutuhan fasilitas kerja digunakan MatchingEngine. Akomodasi proses rekrutmen disimpan terpisah dan tidak memengaruhi skor kecocokan.</p>
                     </div>
 
                     <form method="POST" action="{{ route('kandidat.profil.update') }}" class="space-y-6">
@@ -424,18 +429,78 @@
                                            class="w-4 h-4 rounded text-amber-900 border-amber-300 focus:ring-amber-500 cursor-pointer accent-[#854d0e]">
                                 </label>
 
-                                <!-- Text-to-Speech / Closed Captioning -->
+                                <!-- Text-to-Speech -->
                                 <label class="flex items-center justify-between p-3.5 rounded-xl border transition-all cursor-pointer"
                                        :class="preferences.includes('text_to_speech') ? 'bg-[#fffbeb] border-[#fde68a] text-slate-900 shadow-2xs' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'">
                                     <div class="flex items-center gap-2.5">
-                                        <span class="text-base" aria-hidden="true">💬</span>
-                                        <span class="text-xs sm:text-sm font-medium">Text-to-Speech / Closed Captioning</span>
+                                        <span class="text-base" aria-hidden="true">🔊</span>
+                                        <span class="text-xs sm:text-sm font-medium">Text-to-Speech</span>
                                     </div>
                                     <input type="checkbox" 
                                            name="accessibility_preferences[]" 
                                            value="text_to_speech"
                                            :checked="preferences.includes('text_to_speech')"
                                            @change="togglePref('text_to_speech')"
+                                           class="w-4 h-4 rounded text-amber-900 border-amber-300 focus:ring-amber-500 cursor-pointer accent-[#854d0e]">
+                                </label>
+
+                                <!-- Closed Captioning -->
+                                <label class="flex items-center justify-between p-3.5 rounded-xl border transition-all cursor-pointer"
+                                       :class="preferences.includes('closed_captioning') ? 'bg-[#fffbeb] border-[#fde68a] text-slate-900 shadow-2xs' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'">
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="text-base" aria-hidden="true">💬</span>
+                                        <span class="text-xs sm:text-sm font-medium">Closed Captioning / Live Captions</span>
+                                    </div>
+                                    <input type="checkbox"
+                                           name="accessibility_preferences[]"
+                                           value="closed_captioning"
+                                           :checked="preferences.includes('closed_captioning')"
+                                           @change="togglePref('closed_captioning')"
+                                           class="w-4 h-4 rounded text-amber-900 border-amber-300 focus:ring-amber-500 cursor-pointer accent-[#854d0e]">
+                                </label>
+
+                                <!-- Braille -->
+                                <label class="flex items-center justify-between p-3.5 rounded-xl border transition-all cursor-pointer"
+                                       :class="preferences.includes('braille') ? 'bg-[#fffbeb] border-[#fde68a] text-slate-900 shadow-2xs' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'">
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="text-base" aria-hidden="true">⠿</span>
+                                        <span class="text-xs sm:text-sm font-medium">Materi atau Navigasi Braille</span>
+                                    </div>
+                                    <input type="checkbox"
+                                           name="accessibility_preferences[]"
+                                           value="braille"
+                                           :checked="preferences.includes('braille')"
+                                           @change="togglePref('braille')"
+                                           class="w-4 h-4 rounded text-amber-900 border-amber-300 focus:ring-amber-500 cursor-pointer accent-[#854d0e]">
+                                </label>
+
+                                <!-- High Contrast -->
+                                <label class="flex items-center justify-between p-3.5 rounded-xl border transition-all cursor-pointer"
+                                       :class="preferences.includes('high_contrast') ? 'bg-[#fffbeb] border-[#fde68a] text-slate-900 shadow-2xs' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'">
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="text-base" aria-hidden="true">◐</span>
+                                        <span class="text-xs sm:text-sm font-medium">Mode Kontras Tinggi</span>
+                                    </div>
+                                    <input type="checkbox"
+                                           name="accessibility_preferences[]"
+                                           value="high_contrast"
+                                           :checked="preferences.includes('high_contrast')"
+                                           @change="togglePref('high_contrast')"
+                                           class="w-4 h-4 rounded text-amber-900 border-amber-300 focus:ring-amber-500 cursor-pointer accent-[#854d0e]">
+                                </label>
+
+                                <!-- Screen Magnification -->
+                                <label class="flex items-center justify-between p-3.5 rounded-xl border transition-all cursor-pointer"
+                                       :class="preferences.includes('screen_magnification') ? 'bg-[#fffbeb] border-[#fde68a] text-slate-900 shadow-2xs' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'">
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="text-base" aria-hidden="true">🔍</span>
+                                        <span class="text-xs sm:text-sm font-medium">Pembesaran Layar</span>
+                                    </div>
+                                    <input type="checkbox"
+                                           name="accessibility_preferences[]"
+                                           value="screen_magnification"
+                                           :checked="preferences.includes('screen_magnification')"
+                                           @change="togglePref('screen_magnification')"
                                            class="w-4 h-4 rounded text-amber-900 border-amber-300 focus:ring-amber-500 cursor-pointer accent-[#854d0e]">
                                 </label>
                             </div>
@@ -468,7 +533,7 @@
                                        :class="preferences.includes('jam_fleksibel') ? 'bg-[#fffbeb] border-[#fde68a] text-slate-900 shadow-2xs' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'">
                                     <div class="flex items-center gap-2.5">
                                         <span class="text-base" aria-hidden="true">🕒</span>
-                                        <span class="text-xs sm:text-sm font-medium">Jam Kerja Fleksibel / Remote Work Option</span>
+                                        <span class="text-xs sm:text-sm font-medium">Jam Kerja Fleksibel</span>
                                     </div>
                                     <input type="checkbox" 
                                            name="accessibility_preferences[]" 
@@ -477,16 +542,50 @@
                                            @change="togglePref('jam_fleksibel')"
                                            class="w-4 h-4 rounded text-amber-900 border-amber-300 focus:ring-amber-500 cursor-pointer accent-[#854d0e]">
                                 </label>
+
+                                <!-- Remote Work -->
+                                <label class="flex items-center justify-between p-3.5 rounded-xl border transition-all cursor-pointer"
+                                       :class="preferences.includes('remote_work') ? 'bg-[#fffbeb] border-[#fde68a] text-slate-900 shadow-2xs' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'">
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="text-base" aria-hidden="true">🏠</span>
+                                        <span class="text-xs sm:text-sm font-medium">Kerja Jarak Jauh / WFH</span>
+                                    </div>
+                                    <input type="checkbox"
+                                           name="accessibility_preferences[]"
+                                           value="remote_work"
+                                           :checked="preferences.includes('remote_work')"
+                                           @change="togglePref('remote_work')"
+                                           class="w-4 h-4 rounded text-amber-900 border-amber-300 focus:ring-amber-500 cursor-pointer accent-[#854d0e]">
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3 rounded-2xl border border-blue-100 bg-blue-50/50 p-4">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-900">Akomodasi Proses Rekrutmen</h3>
+                                <p class="mt-1 text-xs text-slate-600">Pilihan ini hanya dibagikan kepada HRD saat Anda melamar dan tidak masuk ke perhitungan MatchingEngine.</p>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                @foreach($availableRecruitmentAccommodations as $key => $label)
+                                    <label class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3.5 text-xs font-medium text-slate-700">
+                                        <input type="checkbox"
+                                               name="recruitment_accommodations[]"
+                                               value="{{ $key }}"
+                                               {{ in_array($key, $recruitmentAccommodations, true) ? 'checked' : '' }}
+                                               class="h-4 w-4 rounded text-blue-700 focus:ring-blue-600">
+                                        <span>{{ $label }}</span>
+                                    </label>
+                                @endforeach
                             </div>
                         </div>
 
                         <!-- Catatan Tambahan untuk Recruiter -->
                         <div class="pt-2">
-                            <label for="input_accessibility_notes" class="block text-xs font-bold text-slate-800 mb-1.5">Catatan Tambahan untuk Recruiter</label>
+                            <label for="input_accessibility_notes" class="block text-xs font-bold text-slate-800 mb-1.5">Catatan Aksesibilitas Tambahan</label>
                             <textarea id="input_accessibility_notes"
                                       name="accessibility_notes" 
                                       rows="3" 
-                                      placeholder="Tuliskan kebutuhan khusus lainnya jika ada (misal: membutuhkan pencahayaan sedang, jadwal istirahat fleksibel)..." 
+                                      placeholder="Tuliskan kebutuhan aksesibilitas lain yang ingin diketahui HRD..."
                                       class="w-full p-3 rounded-xl border border-slate-200 text-sm text-slate-800 bg-white focus:border-blue-800 focus:ring-1 focus:ring-blue-800 focus:outline-none">{{ old('accessibility_notes', $user->accessibility_notes) }}</textarea>
                         </div>
 

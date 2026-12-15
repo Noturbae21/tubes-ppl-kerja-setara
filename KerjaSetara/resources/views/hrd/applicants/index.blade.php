@@ -78,6 +78,7 @@
         resume_url: '#',
         portfolio_url: '#',
         accessibility_notes: '',
+        recruitment_accommodations: [],
         profile: {
             email: '',
             phone: '',
@@ -689,6 +690,18 @@
                         <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
                             <h4 class="text-xs font-bold text-slate-800">Catatan Aksesibilitas untuk Lamaran Ini</h4>
                             <p class="mt-2 whitespace-pre-line text-xs leading-relaxed text-slate-600" x-text="evalData.accessibility_notes || 'Tidak ada catatan khusus.'"></p>
+                        </div>
+
+                        <div class="rounded-2xl border border-blue-100 bg-blue-50/50 p-4 shadow-sm">
+                            <h4 class="text-xs font-bold text-slate-800">Akomodasi Proses Rekrutmen yang Diminta</h4>
+                            <ul x-show="evalData.recruitment_accommodations?.length" class="mt-2 space-y-1.5">
+                                <template x-for="accommodation in evalData.recruitment_accommodations ?? []" :key="accommodation">
+                                    <li class="text-xs leading-relaxed text-slate-700" x-text="accommodation"></li>
+                                </template>
+                            </ul>
+                            <p x-show="!evalData.recruitment_accommodations?.length" class="mt-2 text-xs text-slate-500">
+                                Kandidat tidak mencantumkan akomodasi khusus untuk proses rekrutmen.
+                            </p>
                         </div>
                     </div>
                 </section>

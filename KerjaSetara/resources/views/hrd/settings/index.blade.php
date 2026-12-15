@@ -247,14 +247,15 @@
             <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
                 <div>
                     <h3 class="text-sm font-bold text-slate-900">Kelola Fasilitas Aksesibilitas Fisik & Digital Perusahaan</h3>
-                    <p class="text-xs text-slate-500 mt-1">Fasilitas ini yang akan disinkronkan secara otomatis oleh sistem MatchingEngine pada setiap lowongan yang Anda buat.</p>
+                    <p class="text-xs text-slate-500 mt-1">Fasilitas kerja ini disinkronkan oleh MatchingEngine pada lowongan. Dukungan proses rekrutmen diatur terpisah di bawah.</p>
                 </div>
 
                 @php
                     $currentFeatures = (array) ($company->accessibility_features ?? []);
+                    $currentRecruitmentAccommodations = (array) ($company->recruitment_accommodations ?? []);
                 @endphp
 
-                <!-- 5 Checklist Items -->
+                <!-- Facility choices -->
                 <div class="space-y-3 pt-2">
                     @foreach($availableFacilities as $key => $f)
                         @php
@@ -282,10 +283,34 @@
                 </div>
             </div>
 
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-900">Dukungan Proses Rekrutmen</h3>
+                    <p class="mt-1 text-xs text-slate-500">Tandai dukungan yang dapat disediakan saat seleksi. Informasi ini tidak memengaruhi skor MatchingEngine.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                    @foreach($availableRecruitmentAccommodations as $key => $label)
+                        @php
+                            $isSelected = in_array($key, $currentRecruitmentAccommodations, true);
+                        @endphp
+                        <label class="flex items-center gap-3 rounded-xl border {{ $isSelected ? 'border-blue-200 bg-blue-50/50' : 'border-slate-100 bg-slate-50/50' }} p-4 transition-colors cursor-pointer hover:border-slate-300">
+                            <input type="checkbox"
+                                   name="recruitment_accommodations[]"
+                                   value="{{ $key }}"
+                                   {{ $isSelected ? 'checked' : '' }}
+                                   class="h-4 w-4 rounded text-blue-700 focus:ring-blue-600">
+                            <span class="text-xs font-semibold text-slate-800">{{ $label }}</span>
+                        </label>
+                    @endforeach
+                </div>
+            </div>
+
             <!-- Footer Save Facilities -->
             <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
-                <div class="text-xs text-slate-400 font-medium">
-                    {{ count($currentFeatures) }} dari 5 fasilitas dipilih · Mengacu pada Master Data KerjaSetara
+                <div class="space-y-1 text-xs text-slate-400 font-medium">
+                    <p>{{ count($currentFeatures) }} dari {{ count($availableFacilities) }} fasilitas kerja dipilih · Mengacu pada Master Data KerjaSetara</p>
+                    <p>{{ count($currentRecruitmentAccommodations) }} dari {{ count($availableRecruitmentAccommodations) }} dukungan rekrutmen dipilih</p>
                 </div>
 
                 <button type="submit"

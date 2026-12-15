@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Hrd;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
+use App\Models\UserAccessibilityPreference;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class HrdSettingsController extends Controller
@@ -32,6 +34,14 @@ class HrdSettingsController extends Controller
                 'name' => 'Toilet Aksesibel (Pegangan rambat & ruang luas)',
                 'icon' => 'toilet',
             ],
+            'meja_adjustable' => [
+                'name' => 'Meja Kerja Adjustable (Sit-to-Stand)',
+                'icon' => 'table',
+            ],
+            'parkir_disabilitas' => [
+                'name' => 'Parkir Khusus Disabilitas',
+                'icon' => 'parking',
+            ],
             'bisindo' => [
                 'name' => 'Penerjemah Bahasa Isyarat (Tersedia saat Onboarding/Meeting)',
                 'icon' => 'hands',
@@ -40,13 +50,50 @@ class HrdSettingsController extends Controller
                 'name' => 'Software Pembaca Layar / Screen Reader Friendly Workstation',
                 'icon' => 'monitor',
             ],
+            'text_to_speech' => [
+                'name' => 'Dukungan Text-to-Speech',
+                'icon' => 'volume',
+            ],
+            'closed_captioning' => [
+                'name' => 'Closed Captioning / Live Captions',
+                'icon' => 'captions',
+            ],
+            'braille' => [
+                'name' => 'Materi atau Navigasi Braille',
+                'icon' => 'braille',
+            ],
+            'high_contrast' => [
+                'name' => 'Mode Kontras Tinggi',
+                'icon' => 'contrast',
+            ],
+            'screen_magnification' => [
+                'name' => 'Pembesaran Layar',
+                'icon' => 'zoom',
+            ],
             'ruang_tenang' => [
                 'name' => 'Ruang Tenang (Quiet Room untuk kebutuhan Neurodiverse)',
                 'icon' => 'quiet',
             ],
+            'jam_fleksibel' => [
+                'name' => 'Jam Kerja Fleksibel',
+                'icon' => 'clock',
+            ],
+            'remote_work' => [
+                'name' => 'Kerja Jarak Jauh / WFH',
+                'icon' => 'home',
+            ],
         ];
 
-        return view('hrd.settings.index', compact('user', 'company', 'activeTab', 'availableFacilities', 'currentDevice'));
+        $availableRecruitmentAccommodations = UserAccessibilityPreference::recruitmentAccommodationOptions();
+
+        return view('hrd.settings.index', compact(
+            'user',
+            'company',
+            'activeTab',
+            'availableFacilities',
+            'availableRecruitmentAccommodations',
+            'currentDevice'
+        ));
     }
 
     /**
@@ -112,14 +159,20 @@ class HrdSettingsController extends Controller
         $validated = $request->validate([
             'facilities' => ['nullable', 'array'],
             'facilities.*' => ['string'],
+            'recruitment_accommodations' => ['nullable', 'array'],
+            'recruitment_accommodations.*' => [
+                'string',
+                Rule::in(array_keys(UserAccessibilityPreference::recruitmentAccommodationOptions())),
+            ],
         ]);
 
         $company->update([
             'accessibility_features' => $validated['facilities'] ?? [],
+            'recruitment_accommodations' => $validated['recruitment_accommodations'] ?? [],
         ]);
 
         return redirect()->route('hrd.pengaturan.index', ['tab' => 'fasilitas'])
-            ->with('success', 'Daftar fasilitas aksesibilitas kantor berhasil diperbarui dan disinkronkan ke MatchingEngine.');
+            ->with('success', 'Fasilitas kerja dan dukungan proses rekrutmen berhasil diperbarui.');
     }
 
     /**

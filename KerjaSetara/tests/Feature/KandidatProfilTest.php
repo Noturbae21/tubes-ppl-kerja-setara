@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\UserAccessibilityPreference;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -38,6 +39,12 @@ class KandidatProfilTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Informasi Pribadi');
         $response->assertSee('Kebutuhan Aksesibilitas');
+        $response->assertSee('Closed Captioning / Live Captions');
+        $response->assertSee('Materi atau Navigasi Braille');
+        $response->assertSee('Mode Kontras Tinggi');
+        $response->assertSee('Pembesaran Layar');
+        $response->assertSee('Kerja Jarak Jauh / WFH');
+        $response->assertSee('Akomodasi Proses Rekrutmen');
         $response->assertSee('Manajemen CV');
         $response->assertSee('Pengaturan Akun');
         $response->assertSee('Nadia Saraswati');
@@ -90,11 +97,24 @@ class KandidatProfilTest extends TestCase
 
     public function test_kandidat_can_update_accessibility_preferences(): void
     {
-        $newPreferences = ['kursi_roda', 'bisindo', 'quiet_room'];
+        $newPreferences = [
+            'kursi_roda',
+            'bisindo',
+            'quiet_room',
+            'text_to_speech',
+            'closed_captioning',
+            'braille',
+            'high_contrast',
+            'screen_magnification',
+            'jam_fleksibel',
+            'remote_work',
+        ];
+        $recruitmentAccommodations = ['remote_interview', 'extra_assessment_time'];
 
         $response = $this->actingAs($this->kandidat)->post('/kandidat/profil', [
             '_section' => 'preferensi',
             'accessibility_preferences' => $newPreferences,
+            'recruitment_accommodations' => $recruitmentAccommodations,
             'accessibility_notes' => 'Memerlukan ruangan tenang saat jam istirahat.',
         ]);
 
@@ -102,8 +122,29 @@ class KandidatProfilTest extends TestCase
         $response->assertSessionHas('success', 'Preferensi aksesibilitas berhasil diperbarui!');
 
         $this->kandidat->refresh();
-        $this->assertEquals($newPreferences, $this->kandidat->accessibility_preferences);
-        $this->assertEquals('Memerlukan ruangan tenang saat jam istirahat.', $this->kandidat->accessibility_notes);
+        $this->assertSame($newPreferences, $this->kandidat->accessibility_preferences);
+        $this->assertSame('Memerlukan ruangan tenang saat jam istirahat.', $this->kandidat->accessibility_notes);
+
+        $preference = UserAccessibilityPreference::where('user_id', $this->kandidat->id)->firstOrFail();
+        $this->assertSame($recruitmentAccommodations, $preference->recruitment_accommodations);
+        $this->assertTrue($preference->braille);
+        $this->assertTrue($preference->high_contrast);
+    }
+
+    public function test_kandidat_cannot_save_unknown_recruitment_accommodation(): void
+    {
+        $kandidat = User::factory()->create(['role' => 'kandidat']);
+
+        $response = $this->from(route('kandidat.profil'))
+            ->actingAs($kandidat)
+            ->post(route('kandidat.profil.update'), [
+                '_section' => 'preferensi',
+                'accessibility_preferences' => [],
+                'recruitment_accommodations' => ['unsupported_option'],
+            ]);
+
+        $response->assertSessionHasErrors('recruitment_accommodations.0');
+        $this->assertDatabaseMissing('user_accessibility_preferences', ['user_id' => $kandidat->id]);
     }
 
     public function test_kandidat_can_update_cv_and_portfolio_links(): void

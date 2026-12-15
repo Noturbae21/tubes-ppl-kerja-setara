@@ -372,9 +372,87 @@ class HrdFeatureTest extends TestCase
 
         // Update facilities
         $facilitiesResponse = $this->actingAs($this->hrUser)->post('/hrd/pengaturan/fasilitas', [
-            'facilities' => ['kursi_roda', 'toilet_disabilitas', 'bisindo', 'screen_reader'],
+            'facilities' => [
+                'kursi_roda',
+                'toilet_disabilitas',
+                'meja_adjustable',
+                'parkir_disabilitas',
+                'bisindo',
+                'screen_reader',
+                'text_to_speech',
+                'closed_captioning',
+                'braille',
+                'high_contrast',
+                'screen_magnification',
+                'ruang_tenang',
+                'jam_fleksibel',
+                'remote_work',
+            ],
+            'recruitment_accommodations' => [
+                'remote_interview',
+                'sign_language_interpreter',
+                'extra_assessment_time',
+                'accessible_assessment_format',
+            ],
         ]);
 
         $facilitiesResponse->assertRedirect('/hrd/pengaturan?tab=fasilitas');
+        $this->assertSame([
+            'kursi_roda',
+            'toilet_disabilitas',
+            'meja_adjustable',
+            'parkir_disabilitas',
+            'bisindo',
+            'screen_reader',
+            'text_to_speech',
+            'closed_captioning',
+            'braille',
+            'high_contrast',
+            'screen_magnification',
+            'ruang_tenang',
+            'jam_fleksibel',
+            'remote_work',
+        ], $this->company->fresh()->accessibility_features);
+        $this->assertSame([
+            'remote_interview',
+            'sign_language_interpreter',
+            'extra_assessment_time',
+            'accessible_assessment_format',
+        ], $this->company->fresh()->recruitment_accommodations);
+    }
+
+    public function test_hrd_facility_settings_cover_candidate_accessibility_needs(): void
+    {
+        $response = $this->actingAs($this->hrUser)
+            ->get(route('hrd.pengaturan.index', ['tab' => 'fasilitas']));
+
+        $response->assertOk()
+            ->assertSee('Meja Kerja Adjustable (Sit-to-Stand)')
+            ->assertSee('Parkir Khusus Disabilitas')
+            ->assertSee('Dukungan Text-to-Speech')
+            ->assertSee('Closed Captioning / Live Captions')
+            ->assertSee('Materi atau Navigasi Braille')
+            ->assertSee('Mode Kontras Tinggi')
+            ->assertSee('Pembesaran Layar')
+            ->assertSee('Jam Kerja Fleksibel')
+            ->assertSee('Kerja Jarak Jauh / WFH')
+            ->assertSee('Wawancara jarak jauh (video atau telepon)')
+            ->assertSee('Waktu tambahan untuk tes atau asesmen')
+            ->assertSee('dari 14 fasilitas kerja dipilih')
+            ->assertSee('dari 4 dukungan rekrutmen dipilih');
+    }
+
+    public function test_hrd_cannot_save_unknown_recruitment_accommodation(): void
+    {
+        $existingAccommodations = $this->company->recruitment_accommodations;
+
+        $response = $this->from(route('hrd.pengaturan.index', ['tab' => 'fasilitas']))
+            ->actingAs($this->hrUser)
+            ->post(route('hrd.pengaturan.updateFacilities'), [
+                'recruitment_accommodations' => ['unsupported_option'],
+            ]);
+
+        $response->assertSessionHasErrors('recruitment_accommodations.0');
+        $this->assertSame($existingAccommodations, $this->company->fresh()->recruitment_accommodations);
     }
 }

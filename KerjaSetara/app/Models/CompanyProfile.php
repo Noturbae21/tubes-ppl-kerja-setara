@@ -21,6 +21,7 @@ class CompanyProfile extends Model
         'industry',
         'location',
         'accessibility_features',
+        'recruitment_accommodations',
         'logo_path',
         'website',
         'phone',
@@ -38,6 +39,7 @@ class CompanyProfile extends Model
 
     protected $casts = [
         'accessibility_features' => 'array',
+        'recruitment_accommodations' => 'array',
         'is_inclusive_certified' => 'boolean',
         'verified_at' => 'datetime',
     ];

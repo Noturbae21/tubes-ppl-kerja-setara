@@ -24,6 +24,7 @@ class UserAccessibilityPreference extends Model
         'braille',
         'high_contrast',
         'additional_preferences',
+        'recruitment_accommodations',
         'notes',
     ];
 
@@ -41,6 +42,22 @@ class UserAccessibilityPreference extends Model
             'braille' => 'boolean',
             'high_contrast' => 'boolean',
             'additional_preferences' => 'array',
+            'recruitment_accommodations' => 'array',
+        ];
+    }
+
+    /**
+     * Recruitment accommodations are shared with HRD but excluded from matching.
+     *
+     * @return array<string, string>
+     */
+    public static function recruitmentAccommodationOptions(): array
+    {
+        return [
+            'remote_interview' => 'Wawancara jarak jauh (video atau telepon)',
+            'sign_language_interpreter' => 'Penerjemah bahasa isyarat saat wawancara',
+            'extra_assessment_time' => 'Waktu tambahan untuk tes atau asesmen',
+            'accessible_assessment_format' => 'Materi tes dalam format aksesibel (screen reader atau huruf besar)',
         ];
     }
 
@@ -75,37 +92,57 @@ class UserAccessibilityPreference extends Model
             ],
             'quiet_room' => [
                 'label' => 'Ruang Tenang',
-                'tags' => ['quiet_room', 'ruang_tenang', 'ruang_tenang_neurodiverse'],
+                'tags' => ['quiet_room', 'ruang_tenang', 'ruang_tenang_neurodiverse', 'ruang_sensori_tenang_quiet_room'],
                 'icon' => 'sun',
             ],
             'accessible_restroom' => [
                 'label' => 'Toilet Ramah Disabilitas',
-                'tags' => ['toilet_khusus', 'toilet_disabilitas', 'toilet_aksesibel', 'accessible_restroom'],
+                'tags' => ['toilet_khusus', 'toilet_disabilitas', 'toilet_aksesibel', 'accessible_restroom', 'toilet_ramah_disabilitas'],
                 'icon' => 'toilet',
             ],
             'flexible_hours' => [
                 'label' => 'Jam Kerja Fleksibel',
-                'tags' => ['jam_fleksibel', 'flexible_hours', 'wfh_fleksibel', 'remote'],
+                'tags' => ['jam_fleksibel', 'flexible_hours', 'wfh_fleksibel', 'kerja_fleksibel_wfh_adaptif'],
                 'icon' => 'clock',
             ],
             'adjustable_desk' => [
                 'label' => 'Meja Kerja Adjustable',
-                'tags' => ['meja_adjustable', 'adjustable_desk', 'sit_to_stand'],
+                'tags' => ['meja_adjustable', 'adjustable_desk', 'sit_to_stand', 'meja_kerja_adjustable'],
                 'icon' => 'table',
             ],
             'accessible_parking' => [
                 'label' => 'Parkir Khusus Disabilitas',
-                'tags' => ['parkir_disabilitas', 'accessible_parking'],
+                'tags' => ['parkir_disabilitas', 'accessible_parking', 'parkir_khusus_disabilitas'],
                 'icon' => 'parking',
+            ],
+            'text_to_speech' => [
+                'label' => 'Text-to-Speech',
+                'tags' => ['text_to_speech', 'text_to_speech_software', 'tts'],
+                'icon' => 'speaker',
+            ],
+            'closed_captioning' => [
+                'label' => 'Closed Captioning / Live Captions',
+                'tags' => ['closed_captioning', 'live_captions', 'captions', 'subtitle_support'],
+                'icon' => 'captions',
+            ],
+            'remote_work' => [
+                'label' => 'Kerja Jarak Jauh / WFH',
+                'tags' => ['remote_work', 'remote', 'wfh', 'wfh_fleksibel', 'work_from_home', 'kerja_fleksibel_wfh_adaptif'],
+                'icon' => 'home',
+            ],
+            'screen_magnification' => [
+                'label' => 'Pembesaran Layar',
+                'tags' => ['screen_magnification', 'screen_zoom', 'magnifier', 'pembesaran_layar'],
+                'icon' => 'zoom',
             ],
             'braille' => [
                 'label' => 'Materi / Navigasi Braille',
-                'tags' => ['braille'],
+                'tags' => ['braille', 'materi_navigasi_braille', 'dokumentasi_navigasi_braille', 'navigasi_braille'],
                 'icon' => 'braille',
             ],
             'high_contrast' => [
                 'label' => 'Mode Kontras Tinggi',
-                'tags' => ['high_contrast'],
+                'tags' => ['high_contrast', 'mode_kontras_tinggi'],
                 'icon' => 'contrast',
             ],
         ];
@@ -120,7 +157,7 @@ class UserAccessibilityPreference extends Model
         $active = [];
 
         foreach ($taxonomy as $key => $meta) {
-            if ($this->{$key}) {
+            if (array_key_exists($key, $this->getAttributes()) && $this->{$key}) {
                 $active[$key] = $meta;
             }
         }

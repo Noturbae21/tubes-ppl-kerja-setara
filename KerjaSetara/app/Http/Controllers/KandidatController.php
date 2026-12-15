@@ -569,6 +569,7 @@ class KandidatController extends Controller
                 ->with('error', 'Silakan masuk terlebih dahulu untuk mengakses profil.');
         }
 
+        $user->loadMissing('accessibilityPreference');
         $resumePath = $user->resume_file;
         $hasResume = is_string($resumePath)
             && str_starts_with($resumePath, 'resumes/')
@@ -590,7 +591,14 @@ class KandidatController extends Controller
                 return $document;
             });
 
-        return view('kandidat.profil', compact('user', 'hasResume', 'documents'));
+        $availableRecruitmentAccommodations = UserAccessibilityPreference::recruitmentAccommodationOptions();
+
+        return view('kandidat.profil', compact(
+            'user',
+            'hasResume',
+            'documents',
+            'availableRecruitmentAccommodations'
+        ));
     }
 
     public function previewCv(): StreamedResponse
@@ -632,10 +640,15 @@ class KandidatController extends Controller
             $validated = $request->validate([
                 'accessibility_preferences' => 'nullable|array',
                 'accessibility_preferences.*' => 'string',
+                'recruitment_accommodations' => ['nullable', 'array'],
+                'recruitment_accommodations.*' => [
+                    'string',
+                    Rule::in(array_keys(UserAccessibilityPreference::recruitmentAccommodationOptions())),
+                ],
                 'accessibility_notes' => 'nullable|string|max:1000',
             ]);
 
-            $prefs = $request->input('accessibility_preferences', []);
+            $prefs = $validated['accessibility_preferences'] ?? [];
             $prefModel = $user->accessibilityPreference ?? new UserAccessibilityPreference(['user_id' => $user->id]);
 
             // Map standard keys to boolean flags
@@ -647,8 +660,11 @@ class KandidatController extends Controller
             $prefModel->flexible_hours = in_array('jam_fleksibel', $prefs) || in_array('flexible_hours', $prefs);
             $prefModel->adjustable_desk = in_array('meja_adjustable', $prefs) || in_array('adjustable_desk', $prefs);
             $prefModel->accessible_parking = in_array('parkir_disabilitas', $prefs) || in_array('accessible_parking', $prefs);
+            $prefModel->braille = in_array('braille', $prefs, true);
+            $prefModel->high_contrast = in_array('high_contrast', $prefs, true);
             $prefModel->additional_preferences = $prefs;
-            $prefModel->notes = $request->input('accessibility_notes');
+            $prefModel->recruitment_accommodations = $validated['recruitment_accommodations'] ?? [];
+            $prefModel->notes = $validated['accessibility_notes'] ?? null;
             $prefModel->save();
 
             return redirect()->route('kandidat.profil', ['tab' => 'accessibility'])

@@ -148,6 +148,10 @@ class DynamicPortalFeaturesTest extends TestCase
             'skills' => ['Figma', 'UI/UX Design', 'Accessibility'],
             'linkedin_url' => 'https://linkedin.com/in/siti-talenta',
         ]);
+        UserAccessibilityPreference::create([
+            'user_id' => $kandidat->id,
+            'recruitment_accommodations' => ['remote_interview', 'extra_assessment_time'],
+        ]);
         $resumePath = 'resumes/siti-cv.pdf';
         Storage::disk('public')->put($resumePath, '%PDF-1.4 Siti CV');
         $kandidat->forceFill([
@@ -192,7 +196,9 @@ class DynamicPortalFeaturesTest extends TestCase
             ->assertJsonPath('profile.city', 'Bandung')
             ->assertJsonPath('profile.bio', 'Desainer produk dengan pengalaman membuat layanan digital aksesibel.')
             ->assertJsonPath('profile.skills.0', 'Figma')
-            ->assertJsonPath('profile.linkedin_url', 'https://linkedin.com/in/siti-talenta');
+            ->assertJsonPath('profile.linkedin_url', 'https://linkedin.com/in/siti-talenta')
+            ->assertJsonPath('recruitment_accommodations.0', 'Wawancara jarak jauh (video atau telepon)')
+            ->assertJsonPath('recruitment_accommodations.1', 'Waktu tambahan untuk tes atau asesmen');
 
         $hrdApplicantsPage = $this->actingAs($hrd)->get(route('hrd.pelamar.index'));
         $hrdApplicantsPage->assertOk()->assertSee('Profil Kandidat');

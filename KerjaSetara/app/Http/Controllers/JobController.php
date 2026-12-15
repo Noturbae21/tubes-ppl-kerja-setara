@@ -32,9 +32,10 @@ class JobController extends Controller
         if ($user && $user->accessibilityPreference) {
             $pref = $user->accessibilityPreference;
             $taxonomyKeys = array_keys(UserAccessibilityPreference::standardFacilityTaxonomy());
+            $preferenceAttributes = $pref->getAttributes();
             $hasFlag = false;
             foreach ($taxonomyKeys as $key) {
-                if ($pref->{$key}) {
+                if (array_key_exists($key, $preferenceAttributes) && $pref->{$key}) {
                     $hasFlag = true;
                     break;
                 }
@@ -42,6 +43,13 @@ class JobController extends Controller
             $hasAdditional = ! empty($pref->additional_preferences) && is_array($pref->additional_preferences);
             $hasAccessibilityPreferences = $hasFlag || $hasAdditional;
         }
+
+        $recruitmentAccommodationOptions = UserAccessibilityPreference::recruitmentAccommodationOptions();
+        $availableRecruitmentAccommodations = collect((array) ($vacancy->company?->recruitment_accommodations ?? []))
+            ->map(fn (mixed $key): ?string => is_string($key) ? ($recruitmentAccommodationOptions[$key] ?? null) : null)
+            ->filter()
+            ->values()
+            ->all();
 
         $matching = $matchingService->calculateMatchPercentage($user, $vacancy);
 
@@ -93,6 +101,7 @@ class JobController extends Controller
             'ringColor',
             'matching',
             'hasAccessibilityPreferences',
+            'availableRecruitmentAccommodations',
             'hasApplied',
             'isSaved',
             'isVacancyAvailable',

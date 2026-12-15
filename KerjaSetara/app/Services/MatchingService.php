@@ -40,52 +40,72 @@ class MatchingService
         ],
         'accessible_restroom' => [
             'label' => 'Toilet Ramah Disabilitas',
-            'tags' => ['toilet_khusus', 'toilet_disabilitas', 'toilet_aksesibel', 'accessible_restroom'],
+            'tags' => ['toilet_khusus', 'toilet_disabilitas', 'toilet_aksesibel', 'accessible_restroom', 'toilet_ramah_disabilitas'],
             'icon' => 'toilet',
         ],
         'toilet_disabilitas' => [
             'label' => 'Toilet Ramah Disabilitas',
-            'tags' => ['toilet_khusus', 'toilet_disabilitas', 'toilet_aksesibel', 'accessible_restroom'],
+            'tags' => ['toilet_khusus', 'toilet_disabilitas', 'toilet_aksesibel', 'accessible_restroom', 'toilet_ramah_disabilitas'],
             'icon' => 'toilet',
         ],
         'quiet_room' => [
             'label' => 'Ruang Tenang (Quiet Room)',
-            'tags' => ['ruang_tenang', 'quiet_room', 'ruang_tenang_neurodiverse'],
+            'tags' => ['ruang_tenang', 'quiet_room', 'ruang_tenang_neurodiverse', 'ruang_sensori_tenang_quiet_room'],
             'icon' => 'sun',
         ],
         'flexible_hours' => [
             'label' => 'Jam Kerja Fleksibel',
-            'tags' => ['wfh_fleksibel', 'remote', 'jam_fleksibel', 'flexible_hours', 'fleksibel'],
+            'tags' => ['wfh_fleksibel', 'jam_fleksibel', 'flexible_hours', 'fleksibel', 'kerja_fleksibel_wfh_adaptif'],
             'icon' => 'clock',
         ],
         'jam_fleksibel' => [
             'label' => 'Jam Kerja Fleksibel',
-            'tags' => ['wfh_fleksibel', 'remote', 'jam_fleksibel', 'flexible_hours', 'fleksibel'],
+            'tags' => ['wfh_fleksibel', 'jam_fleksibel', 'flexible_hours', 'fleksibel', 'kerja_fleksibel_wfh_adaptif'],
             'icon' => 'clock',
         ],
         'adjustable_desk' => [
             'label' => 'Meja Kerja Adjustable',
-            'tags' => ['meja_adjustable', 'adjustable_desk', 'sit_to_stand'],
+            'tags' => ['meja_adjustable', 'adjustable_desk', 'sit_to_stand', 'meja_kerja_adjustable'],
             'icon' => 'table',
         ],
         'meja_adjustable' => [
             'label' => 'Meja Kerja Adjustable',
-            'tags' => ['meja_adjustable', 'adjustable_desk', 'sit_to_stand'],
+            'tags' => ['meja_adjustable', 'adjustable_desk', 'sit_to_stand', 'meja_kerja_adjustable'],
             'icon' => 'table',
         ],
         'accessible_parking' => [
             'label' => 'Parkir Khusus Disabilitas',
-            'tags' => ['parkir_disabilitas', 'accessible_parking'],
+            'tags' => ['parkir_disabilitas', 'accessible_parking', 'parkir_khusus_disabilitas'],
             'icon' => 'parking',
         ],
         'parkir_disabilitas' => [
             'label' => 'Parkir Khusus Disabilitas',
-            'tags' => ['parkir_disabilitas', 'accessible_parking'],
+            'tags' => ['parkir_disabilitas', 'accessible_parking', 'parkir_khusus_disabilitas'],
             'icon' => 'parking',
+        ],
+        'text_to_speech' => [
+            'label' => 'Text-to-Speech',
+            'tags' => ['text_to_speech', 'text_to_speech_software', 'tts'],
+            'icon' => 'speaker',
+        ],
+        'closed_captioning' => [
+            'label' => 'Closed Captioning / Live Captions',
+            'tags' => ['closed_captioning', 'live_captions', 'captions', 'subtitle_support'],
+            'icon' => 'captions',
+        ],
+        'remote_work' => [
+            'label' => 'Kerja Jarak Jauh / WFH',
+            'tags' => ['remote_work', 'remote', 'wfh', 'wfh_fleksibel', 'work_from_home', 'kerja_fleksibel_wfh_adaptif'],
+            'icon' => 'home',
+        ],
+        'screen_magnification' => [
+            'label' => 'Pembesaran Layar',
+            'tags' => ['screen_magnification', 'screen_zoom', 'magnifier', 'pembesaran_layar'],
+            'icon' => 'zoom',
         ],
         'braille' => [
             'label' => 'Materi / Navigasi Braille',
-            'tags' => ['braille', 'materi_navigasi_braille'],
+            'tags' => ['braille', 'materi_navigasi_braille', 'dokumentasi_navigasi_braille', 'navigasi_braille'],
             'icon' => 'braille',
         ],
         'high_contrast' => [
